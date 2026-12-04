@@ -91,3 +91,16 @@ python pipelines/inflation_pipeline.py
 ```
 
 
+
+## Macro Dashboard
+
+`dashboard/index.html` is a static D3 dashboard covering inflation, jobs, wages
+and productivity, with a click-through inflation deep dive (`#inflation`).
+
+- **Series:** `config/dashboard_series.yaml` lists every StatCan vector used.
+  Adding a metric is one line there plus its handling in the export.
+- **Data:** `python pipelines/dashboard_export.py` pulls all series in one bulk
+  API call and writes `dashboard/data.json`. The weekly workflow runs it and
+  commits the result.
+- **Preview locally:** `python3 -m http.server 8790 --directory dashboard`, then
+  open http://localhost:8790.

@@ -43,6 +43,7 @@ data_outputs/*
 *.csv
 !data_outputs/inflation_data.csv
 *.json
+!dashboard/data.json
 *.parquet
 *.xlsx
 *.xls
