@@ -1,0 +1,86 @@
+# StatCan series behind the macro dashboard.
+#
+# Each entry is one StatCan vector (a single time series). All of them are pulled
+# in one getBulkVectorDataByRange call, so adding a metric is one line here plus
+# whatever the export step does with it.
+#
+# To find a vector: look up the table's dimensions with getCubeMetadata, then
+# resolve the coordinate with getSeriesInfoFromCubePidCoord. `table` and `coord`
+# are kept for reference so each vector can be traced back to its source.
+
+statcan_wds: "https://www150.statcan.gc.ca/t1/wds/rest"
+
+series:
+  # --- Inflation: CPI, 18-10-0004 (not seasonally adjusted, 2002=100) --------
+  cpi_all:            {vector: 41690973, table: "18-10-0004", coord: "2.2",   label: "All-items"}
+  cpi_food:           {vector: 41690974, table: "18-10-0004", coord: "2.3",   label: "Food"}
+  cpi_restaurants:    {vector: 41691046, table: "18-10-0004", coord: "2.75",  label: "Restaurants"}
+  cpi_shelter:        {vector: 41691050, table: "18-10-0004", coord: "2.79",  label: "Shelter"}
+  cpi_rent:           {vector: 41691052, table: "18-10-0004", coord: "2.81",  label: "Rent"}
+  cpi_mortgage:       {vector: 41691056, table: "18-10-0004", coord: "2.85",  label: "Mortgage interest"}
+  cpi_household:      {vector: 41691067, table: "18-10-0004", coord: "2.96",  label: "Household ops & furnishings"}
+  cpi_clothing:       {vector: 41691108, table: "18-10-0004", coord: "2.139", label: "Clothing & footwear"}
+  cpi_transport:      {vector: 41691128, table: "18-10-0004", coord: "2.176", label: "Transportation"}
+  cpi_gasoline:       {vector: 41691136, table: "18-10-0004", coord: "2.184", label: "Gasoline"}
+  cpi_health:         {vector: 41691153, table: "18-10-0004", coord: "2.201", label: "Health & personal care"}
+  cpi_recreation:     {vector: 41691170, table: "18-10-0004", coord: "2.219", label: "Recreation & education"}
+  cpi_alcohol:        {vector: 41691206, table: "18-10-0004", coord: "2.256", label: "Alcohol, tobacco & cannabis"}
+  cpi_goods:          {vector: 41691222, table: "18-10-0004", coord: "2.274", label: "Goods"}
+  cpi_services:       {vector: 41691230, table: "18-10-0004", coord: "2.282", label: "Services"}
+  cpi_ex_food_energy: {vector: 41691233, table: "18-10-0004", coord: "2.285", label: "Ex food & energy"}
+  cpi_energy:         {vector: 41691239, table: "18-10-0004", coord: "2.288", label: "Energy"}
+  cpi_prov_NL: {vector: 41691244, table: "18-10-0004", coord: "3.2",  label: "Newfoundland and Labrador"}
+  cpi_prov_PE: {vector: 41691379, table: "18-10-0004", coord: "5.2",  label: "Prince Edward Island"}
+  cpi_prov_NS: {vector: 41691513, table: "18-10-0004", coord: "7.2",  label: "Nova Scotia"}
+  cpi_prov_NB: {vector: 41691648, table: "18-10-0004", coord: "9.2",  label: "New Brunswick"}
+  cpi_prov_QC: {vector: 41691783, table: "18-10-0004", coord: "11.2", label: "Quebec"}
+  cpi_prov_ON: {vector: 41691919, table: "18-10-0004", coord: "14.2", label: "Ontario"}
+  cpi_prov_MB: {vector: 41692055, table: "18-10-0004", coord: "18.2", label: "Manitoba"}
+  cpi_prov_SK: {vector: 41692191, table: "18-10-0004", coord: "20.2", label: "Saskatchewan"}
+  cpi_prov_AB: {vector: 41692327, table: "18-10-0004", coord: "23.2", label: "Alberta"}
+  cpi_prov_BC: {vector: 41692462, table: "18-10-0004", coord: "26.2", label: "British Columbia"}
+
+  # Seasonally adjusted all-items CPI, 18-10-0006: used for short-run momentum,
+  # where the unadjusted index would mostly show seasonal swings.
+  cpi_all_sa:         {vector: 41690914, table: "18-10-0006", coord: "1.1",   label: "All-items (SA)"}
+
+  # Bank of Canada core measures, 18-10-0256 (year-over-year %)
+  core_common: {vector: 108785713, table: "18-10-0256", coord: "1.1", label: "CPI-common"}
+  core_median: {vector: 108785714, table: "18-10-0256", coord: "1.2", label: "CPI-median"}
+  core_trim:   {vector: 108785715, table: "18-10-0256", coord: "1.3", label: "CPI-trim"}
+
+  # --- Jobs: Labour Force Survey, 14-10-0287 (seasonally adjusted) ----------
+  lfs_employment:     {vector: 2062811, table: "14-10-0287", coord: "1.3.1.1.1.1", label: "Employment (thousands)"}
+  lfs_fulltime:       {vector: 2062812, table: "14-10-0287", coord: "1.4.1.1.1.1", label: "Full-time employment (thousands)"}
+  lfs_parttime:       {vector: 2062813, table: "14-10-0287", coord: "1.5.1.1.1.1", label: "Part-time employment (thousands)"}
+  lfs_unemp_rate:     {vector: 2062815, table: "14-10-0287", coord: "1.7.1.1.1.1", label: "Unemployment rate"}
+  lfs_part_rate:      {vector: 2062816, table: "14-10-0287", coord: "1.8.1.1.1.1", label: "Participation rate"}
+  lfs_emp_rate:       {vector: 2062817, table: "14-10-0287", coord: "1.9.1.1.1.1", label: "Employment rate"}
+  lfs_youth_unemp:    {vector: 2062842, table: "14-10-0287", coord: "1.7.1.2.1.1", label: "Youth (15-24) unemployment rate"}
+  lfs_prime_emp_rate: {vector: 2062952, table: "14-10-0287", coord: "1.9.1.6.1.1", label: "Prime-age (25-54) employment rate"}
+  lfs_unemp_prov_NL: {vector: 2063004, table: "14-10-0287", coord: "2.7.1.1.1.1",  label: "Newfoundland and Labrador"}
+  lfs_unemp_prov_PE: {vector: 2063193, table: "14-10-0287", coord: "3.7.1.1.1.1",  label: "Prince Edward Island"}
+  lfs_unemp_prov_NS: {vector: 2063382, table: "14-10-0287", coord: "4.7.1.1.1.1",  label: "Nova Scotia"}
+  lfs_unemp_prov_NB: {vector: 2063571, table: "14-10-0287", coord: "5.7.1.1.1.1",  label: "New Brunswick"}
+  lfs_unemp_prov_QC: {vector: 2063760, table: "14-10-0287", coord: "6.7.1.1.1.1",  label: "Quebec"}
+  lfs_unemp_prov_ON: {vector: 2063949, table: "14-10-0287", coord: "7.7.1.1.1.1",  label: "Ontario"}
+  lfs_unemp_prov_MB: {vector: 2064138, table: "14-10-0287", coord: "8.7.1.1.1.1",  label: "Manitoba"}
+  lfs_unemp_prov_SK: {vector: 2064327, table: "14-10-0287", coord: "9.7.1.1.1.1",  label: "Saskatchewan"}
+  lfs_unemp_prov_AB: {vector: 2064516, table: "14-10-0287", coord: "10.7.1.1.1.1", label: "Alberta"}
+  lfs_unemp_prov_BC: {vector: 2064705, table: "14-10-0287", coord: "11.7.1.1.1.1", label: "British Columbia"}
+
+  # Wages, 14-10-0063 (not seasonally adjusted, so only year-over-year is used)
+  wage_avg_hourly: {vector: 2132579, table: "14-10-0063", coord: "1.2.1.1.1.1", label: "Average hourly wage"}
+
+  # --- Productivity: business sector, 36-10-0206 (quarterly, SA, 2017=100) --
+  prod_labour:       {vector: 1409153,  table: "36-10-0206", coord: "1.1.1",  label: "Labour productivity"}
+  prod_real_gdp:     {vector: 1409154,  table: "36-10-0206", coord: "1.1.2",  label: "Real output"}
+  prod_hours:        {vector: 1409155,  table: "36-10-0206", coord: "1.1.3",  label: "Hours worked"}
+  prod_comp_hour:    {vector: 1409158,  table: "36-10-0206", coord: "1.1.6",  label: "Compensation per hour"}
+  prod_ulc:          {vector: 1409159,  table: "36-10-0206", coord: "1.1.7",  label: "Unit labour cost"}
+  prod_labour_share: {vector: 20805661, table: "36-10-0206", coord: "1.1.10", label: "Labour share"}
+
+  # Monthly GDP by industry, 36-10-0434 (SAAR, chained 2017 dollars)
+  gdp_all:      {vector: 65201210, table: "36-10-0434", coord: "1.1.1.1", label: "GDP, all industries"}
+  gdp_goods:    {vector: 65201211, table: "36-10-0434", coord: "1.1.1.2", label: "Goods-producing"}
+  gdp_services: {vector: 65201212, table: "36-10-0434", coord: "1.1.1.3", label: "Services-producing"}

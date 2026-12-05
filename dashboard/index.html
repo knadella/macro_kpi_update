@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Canadian Macro Monitor · Inflation, Jobs &amp; Productivity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+  :root {
+    --bg-paper:#FFF8F0; --bg-card:#FFFFFF; --bg-elevated:#FEF6EC; --bg-dark:#1A1A1A;
+    --accent:#C41E3A; --navy:#0D3B66; --tan:#D4A574; --green:#2E8B57; --purple:#6B4C9A; --orange:#E07B39;
+    --txt:#1A1A1A; --txt2:#4A4A4A; --muted:#7A7A7A; --inverse:#FFFAF5;
+    --border:rgba(26,26,26,0.08); --border-med:rgba(26,26,26,0.15);
+    --shadow:0 2px 8px rgba(26,26,26,0.06); --shadow-hover:0 4px 16px rgba(26,26,26,0.1);
+    --serif:'Libre Baskerville',Georgia,serif; --sans:'IBM Plex Sans',-apple-system,sans-serif;
+    --radius:4px;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg-paper); color:var(--txt2);
+    font-family:var(--sans); font-size:16px; line-height:1.65; -webkit-font-smoothing:antialiased; }
+  .container { max-width:1200px; margin:0 auto; padding:2rem; }
+  @media(min-width:768px){ .container{ padding:3rem; } }
+  a { color:var(--navy); }
+
+  header.hero { border-bottom:2px solid var(--accent); padding-bottom:1.5rem; margin-bottom:2rem; }
+  .eyebrow { text-transform:uppercase; font-weight:600; font-size:.72rem; letter-spacing:.12em;
+    color:var(--accent); margin-bottom:.5rem; }
+  h1 { font-family:var(--serif); font-weight:700; color:var(--txt);
+    font-size:clamp(1.9rem,4vw,2.75rem); line-height:1.2; letter-spacing:-.02em; margin:0 0 .4rem; }
+  .sub { color:var(--muted); font-size:.95rem; }
+  .sub b { color:var(--txt2); }
+
+  /* Section headers between the three topic blocks */
+  .section-head { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+    margin:2.75rem 0 1rem; padding-bottom:.5rem; border-bottom:1px solid var(--border-med); }
+  .section-head:first-of-type { margin-top:0; }
+  .section-head h2 { font-family:var(--serif); font-size:1.55rem; color:var(--txt); margin:0; letter-spacing:-.01em; }
+  .section-head .asof { font-size:.78rem; color:var(--muted); }
+  .takeaway { font-family:var(--serif); font-style:italic; color:var(--txt2); font-size:1rem; margin:0 0 1.25rem; }
+  .takeaway b { font-style:normal; color:var(--txt); }
+
+  .stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:1rem; margin-bottom:1.75rem; }
+  .stat { background:var(--bg-elevated); border:1px solid var(--border); border-left:4px solid var(--navy);
+    border-radius:0 var(--radius) var(--radius) 0; padding:1.1rem 1.25rem; }
+  .stat .label { text-transform:uppercase; font-size:.68rem; font-weight:600; letter-spacing:.1em; color:var(--muted); }
+  .stat .val { font-family:var(--serif); font-weight:700; font-size:1.9rem; color:var(--txt); margin-top:.35rem; line-height:1.1; }
+  .stat .val small { font-size:.9rem; color:var(--muted); font-weight:400; font-family:var(--sans); }
+  .stat .note { font-size:.75rem; color:var(--muted); margin-top:.2rem; }
+  .stat.accent { border-left-color:var(--accent); }
+  .stat .val.good{ color:var(--green); } .stat .val.warn{ color:var(--orange); } .stat .val.bad{ color:var(--accent); }
+
+  .panel { background:var(--bg-card); border:1px solid var(--border); box-shadow:var(--shadow);
+    border-radius:0 var(--radius) var(--radius) 0; padding:1.75rem; margin-bottom:1.75rem; position:relative; }
+  .panel::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--navy); border-radius:var(--radius) 0 0 var(--radius); }
+  .panel.red::before { background:var(--accent); }
+  .panel.green::before { background:var(--green); }
+  .panel-head { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap; }
+  .panel h3 { font-family:var(--serif); font-weight:700; font-size:1.2rem; color:var(--txt); margin:0 0 .25rem; }
+  .panel h3 .tag { font-family:var(--sans); font-weight:600; font-size:.6rem; text-transform:uppercase;
+    letter-spacing:.08em; color:var(--navy); background:rgba(13,59,102,.08); border:1px solid rgba(13,59,102,.15);
+    padding:.15rem .45rem; border-radius:100px; vertical-align:middle; margin-left:.5rem; }
+  .panel .cap { font-style:italic; color:var(--muted); font-size:.85rem; margin:0 0 1.2rem; padding-bottom:.8rem; border-bottom:1px solid var(--border); }
+  .two-col { display:grid; grid-template-columns:1fr; gap:0 1.75rem; }
+  @media(min-width:980px){ .two-col{ grid-template-columns:1fr 1fr; } }
+
+  /* Range toggles */
+  .ranges { display:inline-flex; border:1px solid var(--border-med); border-radius:100px; overflow:hidden; flex-shrink:0; }
+  .ranges button { font:600 .68rem var(--sans); letter-spacing:.06em; text-transform:uppercase; color:var(--muted);
+    background:none; border:0; padding:.35rem .7rem; cursor:pointer; }
+  .ranges button + button { border-left:1px solid var(--border-med); }
+  .ranges button.on { background:var(--navy); color:var(--inverse); }
+
+  /* Click-through to a detail view */
+  .drill { display:inline-flex; align-items:center; gap:.4rem; margin-top:.9rem; font:600 .78rem var(--sans);
+    text-transform:uppercase; letter-spacing:.08em; color:var(--accent); text-decoration:none; }
+  .drill:hover { text-decoration:underline; }
+  .panel.clickable { cursor:pointer; transition:box-shadow .2s; }
+  .panel.clickable:hover { box-shadow:var(--shadow-hover); }
+  .back { display:inline-block; margin-bottom:1rem; font:600 .78rem var(--sans); text-transform:uppercase;
+    letter-spacing:.08em; color:var(--navy); text-decoration:none; }
+  .back:hover { text-decoration:underline; }
+
+  .axis text { fill:var(--muted); font-family:var(--sans); font-size:11px; }
+  .axis path, .axis line { stroke:var(--border-med); }
+  .gridline { stroke:var(--border); stroke-opacity:.9; }
+  .gridy path, .gridy .domain { display:none; }
+  .legend { font-size:.8rem; color:var(--muted); display:flex; gap:1.2rem; flex-wrap:wrap; margin-bottom:.6rem; }
+  .legend span { display:inline-flex; align-items:center; gap:.4rem; }
+  .swatch { width:14px; height:3px; display:inline-block; border-radius:2px; }
+  .swatch.dot { width:9px; height:9px; border-radius:50%; }
+  .swatch.box { width:12px; height:10px; border-radius:2px; }
+  .dumb-row { cursor:pointer; }
+  .dumb-row:hover .dumb-hit { fill:rgba(13,59,102,.05); }
+  .dumb-row.sel .dumb-hit { fill:rgba(196,30,58,.07); }
+
+  #tip { position:fixed; pointer-events:none; z-index:10; background:var(--bg-dark); color:var(--inverse);
+    font-size:.78rem; line-height:1.45; padding:.5rem .7rem; border-radius:4px; opacity:0; transition:opacity .12s;
+    box-shadow:0 4px 16px rgba(0,0,0,.2); white-space:nowrap; }
+  #tip b { font-weight:600; }
+  #tip .k { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:.35rem; }
+
+  footer { color:var(--muted); font-size:.75rem; margin-top:1.5rem; text-align:center; line-height:1.6; }
+  .err { background:rgba(196,30,58,.08); border-left:4px solid var(--accent); padding:1rem; border-radius:0 4px 4px 0; color:var(--txt); }
+  svg { max-width:100%; height:auto; display:block; }
+  [hidden] { display:none !important; }
+
+  @media(max-width:560px){
+    .container{ padding:1.25rem; }
+    .stat-grid{ grid-template-columns:repeat(2,1fr); gap:.75rem; margin-bottom:1.5rem; }
+    .stat{ padding:.8rem .85rem; border-left-width:3px; }
+    .stat .val{ font-size:1.5rem; }
+    .stat .label{ font-size:.62rem; }
+    .panel{ padding:1.15rem 1rem; margin-bottom:1.25rem; }
+    .panel h3{ font-size:1.05rem; }
+    .panel .cap{ font-size:.8rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="hero">
+    <div class="eyebrow">Canadian Macro Monitor</div>
+    <h1>Inflation, Jobs &amp; Productivity</h1>
+    <div class="sub" id="subtitle">Loading…</div>
+  </header>
+
+  <!-- ============================== OVERVIEW ============================== -->
+  <main id="view-overview">
+
+    <div class="section-head"><h2>Inflation</h2><span class="asof" id="inf-asof"></span></div>
+    <p class="takeaway" id="inf-take"></p>
+    <div class="stat-grid" id="inf-stats"></div>
+
+    <div class="panel red clickable" data-href="#inflation">
+      <div class="panel-head">
+        <div><h3>Headline vs. Core Inflation <span class="tag">y/y %</span></h3></div>
+        <div class="ranges" data-chart="infHero"></div>
+      </div>
+      <p class="cap">Year-over-year change in the Consumer Price Index against the Bank of Canada's preferred core measures. The shaded band is the Bank's 1–3% control range around its 2% target. When the red line sits above the core lines, volatile items (usually energy or food) are doing the pushing.</p>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--accent)"></i> Headline CPI</span>
+        <span><i class="swatch" style="background:var(--navy)"></i> CPI-trim</span>
+        <span><i class="swatch" style="background:var(--purple)"></i> CPI-median</span>
+        <span><i class="swatch box" style="background:rgba(46,139,87,.16)"></i> 1–3% target range</span>
+      </div>
+      <div id="infHero"></div>
+      <a class="drill" href="#inflation">Explore inflation: components, provinces, 110-year history →</a>
+    </div>
+
+    <div class="section-head"><h2>Jobs</h2><span class="asof" id="jobs-asof"></span></div>
+    <p class="takeaway" id="jobs-take"></p>
+    <div class="stat-grid" id="jobs-stats"></div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Unemployment Rate <span class="tag">Labour Force Survey</span></h3></div>
+        <div class="ranges" data-chart="unemp"></div>
+      </div>
+      <p class="cap">Share of the labour force looking for work, seasonally adjusted. Grey bands mark Canadian recessions.</p>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--navy)"></i> Unemployment rate</span>
+        <span><i class="swatch box" style="background:rgba(26,26,26,.07)"></i> Recession</span>
+      </div>
+      <div id="unemp"></div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h3>Jobs Added Each Month <span class="tag">thousands</span></h3>
+        <p class="cap">Monthly change in employment over the last three years. Single months are noisy (the survey's margin of error is roughly ±30k), so read the 3-month average line.</p>
+        <div class="legend">
+          <span><i class="swatch box" style="background:var(--navy)"></i> Gain</span>
+          <span><i class="swatch box" style="background:var(--accent)"></i> Loss</span>
+          <span><i class="swatch" style="background:var(--tan)"></i> 3-month average</span>
+        </div>
+        <div id="jobsBars"></div>
+      </div>
+      <div class="panel">
+        <h3>Unemployment by Province <span class="tag">vs. a year ago</span></h3>
+        <p class="cap">Hollow dot is a year ago, filled dot is the latest month. Red means unemployment rose.</p>
+        <div class="legend">
+          <span><i class="swatch dot" style="background:none;border:2px solid var(--muted)"></i> Year ago</span>
+          <span><i class="swatch dot" style="background:var(--accent)"></i> Higher now</span>
+          <span><i class="swatch dot" style="background:var(--green)"></i> Lower now</span>
+        </div>
+        <div id="jobsProv"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Who Is Working <span class="tag">rates, %</span></h3></div>
+        <div class="ranges" data-chart="workRates"></div>
+      </div>
+      <p class="cap">The prime-age (25–54) employment rate strips out population ageing, so it is the cleanest read on labour-market health. The overall participation and employment rates drift down as boomers retire.</p>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--green)"></i> Prime-age employment rate</span>
+        <span><i class="swatch" style="background:var(--navy)"></i> Participation rate</span>
+        <span><i class="swatch" style="background:var(--purple)"></i> Employment rate</span>
+      </div>
+      <div id="workRates"></div>
+    </div>
+
+    <div class="section-head"><h2>Wages &amp; Productivity</h2><span class="asof" id="prod-asof"></span></div>
+    <p class="takeaway" id="prod-take"></p>
+    <div class="stat-grid" id="prod-stats"></div>
+
+    <div class="panel green">
+      <div class="panel-head">
+        <div><h3>Output, Hours &amp; Productivity <span class="tag">2019 Q4 = 100</span></h3></div>
+        <div class="ranges" data-chart="prodIdx"></div>
+      </div>
+      <p class="cap">Business sector, quarterly. Productivity is output divided by hours, so when the green line is flat, growth is coming from working more hours, not from working smarter.</p>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--navy)"></i> Real output</span>
+        <span><i class="swatch" style="background:var(--tan)"></i> Hours worked</span>
+        <span><i class="swatch" style="background:var(--green)"></i> Labour productivity</span>
+      </div>
+      <div id="prodIdx"></div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h3>Are Paycheques Beating Inflation?</h3></div>
+          <div class="ranges" data-chart="realWage"></div>
+        </div>
+        <p class="cap">Average hourly wage growth vs. CPI, both year over year. Green shading means real wages are rising; red means prices are outrunning pay.</p>
+        <div class="legend">
+          <span><i class="swatch" style="background:var(--navy)"></i> Wages y/y</span>
+          <span><i class="swatch" style="background:var(--accent)"></i> CPI y/y</span>
+        </div>
+        <div id="realWage"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div><h3>Labour Costs vs. Core Inflation</h3></div>
+          <div class="ranges" data-chart="ulc"></div>
+        </div>
+        <p class="cap">Unit labour cost (pay per unit of output) against CPI-trim, quarterly. Unit labour costs running well above 2% for long stretches tend to show up in prices.</p>
+        <div class="legend">
+          <span><i class="swatch" style="background:var(--orange)"></i> Unit labour cost y/y</span>
+          <span><i class="swatch" style="background:var(--navy)"></i> CPI-trim</span>
+        </div>
+        <div id="ulc"></div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h3>Productivity Growth <span class="tag">q/q annualized %</span></h3>
+        <p class="cap">Quarter-over-quarter change at an annual rate, last 4 years. The line is the year-over-year change, which smooths out quarterly swings.</p>
+        <div class="legend">
+          <span><i class="swatch box" style="background:var(--green)"></i> q/q annualized</span>
+          <span><i class="swatch" style="background:var(--navy)"></i> y/y</span>
+        </div>
+        <div id="prodBars"></div>
+      </div>
+      <div class="panel">
+        <h3>Monthly GDP <span class="tag">m/m %</span></h3>
+        <p class="cap">Real GDP by industry, all industries, month over month. This is the most timely read on output; productivity is only published quarterly.</p>
+        <div class="legend">
+          <span><i class="swatch box" style="background:var(--navy)"></i> Growth</span>
+          <span><i class="swatch box" style="background:var(--accent)"></i> Contraction</span>
+          <span><i class="swatch" style="background:var(--tan)"></i> 3-month average</span>
+        </div>
+        <div id="gdpBars"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================== INFLATION DETAIL ========================== -->
+  <main id="view-inflation" hidden>
+    <a class="back" href="#">← Back to overview</a>
+    <div class="section-head"><h2>Inflation, in depth</h2><span class="asof" id="inf2-asof"></span></div>
+    <p class="takeaway" id="inf2-take"></p>
+    <div class="stat-grid" id="inf2-stats"></div>
+
+    <div class="panel red">
+      <div class="panel-head">
+        <div><h3>Momentum <span class="tag">leads the y/y number</span></h3></div>
+        <div class="ranges" data-chart="momentum"></div>
+      </div>
+      <p class="cap">The 3-month annualized rate (seasonally adjusted) shows where inflation is heading now; the year-over-year rate still carries the last 12 months. When the orange line crosses the red one, the headline usually follows.</p>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--orange)"></i> 3-month annualized</span>
+        <span><i class="swatch" style="background:var(--accent)"></i> Year over year</span>
+        <span><i class="swatch box" style="background:rgba(46,139,87,.16)"></i> 1–3% target range</span>
+      </div>
+      <div id="momentum"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Monthly Price Change <span class="tag">m/m %, seasonally adjusted</span></h3>
+      <p class="cap">Last three years. A month at about 0.17% is consistent with 2% a year.</p>
+      <div class="legend">
+        <span><i class="swatch box" style="background:var(--accent)"></i> Rising</span>
+        <span><i class="swatch box" style="background:var(--green)"></i> Falling</span>
+        <span><i class="swatch" style="background:var(--navy);height:0;border-top:2px dashed var(--navy)"></i> 2%-a-year pace</span>
+      </div>
+      <div id="momBars"></div>
+    </div>
+
+    <div class="panel">
+      <h3>What Is Driving It <span class="tag">by component</span></h3>
+      <p class="cap">Year-over-year change by major CPI component, a year ago (hollow) vs. now (filled). <b>Click any row</b> to chart that component against headline below.</p>
+      <div class="legend">
+        <span><i class="swatch dot" style="background:none;border:2px solid var(--muted)"></i> A year ago</span>
+        <span><i class="swatch dot" style="background:var(--accent)"></i> Faster now</span>
+        <span><i class="swatch dot" style="background:var(--green)"></i> Slower now</span>
+      </div>
+      <div id="components"></div>
+    </div>
+
+    <div class="panel red">
+      <div class="panel-head">
+        <div><h3 id="compTitle">Component vs. Headline</h3></div>
+        <div class="ranges" data-chart="compLine"></div>
+      </div>
+      <p class="cap" id="compCap">Selected component's year-over-year change against all-items CPI.</p>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--orange)"></i> <span id="compLegend">Component</span></span>
+        <span><i class="swatch" style="background:var(--accent)"></i> Headline CPI</span>
+      </div>
+      <div id="compLine"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Inflation by Province <span class="tag">y/y %</span></h3>
+      <p class="cap">All-items CPI by province, a year ago (hollow) vs. now (filled). <b>Click a province</b> to chart it above.</p>
+      <div id="provinces"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Every Month Since 1915 <span class="tag">heatmap</span></h3>
+      <p class="cap">Each cell is one month's year-over-year inflation. Blue is below the 2% target, red is above, and the deepest red is double digits. The 1970s, the calm after inflation targeting began in 1991, and the 2022 spike all stand out. Hover any cell for its value.</p>
+      <div id="heatmap"></div>
+    </div>
+
+    <div class="panel">
+      <h3>The Long View <span class="tag">y/y %, since 1915</span></h3>
+      <p class="cap">Headline CPI year over year with the main episodes shaded.</p>
+      <div id="longRun"></div>
+    </div>
+  </main>
+
+  <footer id="footer"></footer>
+</div>
+<div id="tip"></div>
+
+<script>
+const C = { accent:"#C41E3A", navy:"#0D3B66", green:"#2E8B57", purple:"#6B4C9A", tan:"#D4A574",
+            orange:"#E07B39", muted:"#7A7A7A", txt:"#1A1A1A", border:"rgba(26,26,26,0.08)" };
+const DUR = 900, EASE = d3.easeCubicOut;
+const BAND = "rgba(46,139,87,0.14)", REC = "rgba(26,26,26,0.07)";
+const f1 = d3.format(".1f"), f2 = d3.format(".2f"), sgn1 = d3.format("+.1f"), sgn2 = d3.format("+.2f");
+const PROV_SHORT = {NL:"N.L.",PE:"P.E.I.",NS:"N.S.",NB:"N.B.",QC:"Quebec",ON:"Ontario",MB:"Manitoba",SK:"Saskatchewan",AB:"Alberta",BC:"B.C."};
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+let D = null;                 // the loaded data.json
+const RANGE = {};             // chart id -> selected range key
+let selectedComp = null;      // component key or "prov:XX" shown in the comparison chart
+
+// ---------------------------------------------------------------- data helpers
+// "2026-10" or "2026-Q3" -> Date
+function toDate(k){
+  if(k.includes("Q")){ const [y,q]=k.split("-Q"); return new Date(+y,(+q-1)*3,1); }
+  const [y,m]=k.split("-"); return new Date(+y,+m-1,1);
+}
+const pts = arr => arr.map(([k,v])=>({d:toDate(k),k,v}));
+function since(arr, start){ return start ? arr.filter(p=>p.d>=start) : arr; }
+function labelOf(k){
+  if(k.includes("Q")) return k.replace("-"," ");
+  const [y,m]=k.split("-"); return `${MONTHS[+m-1]} ${y}`;
+}
+function rollingMean(arr,n){
+  return arr.map((p,i)=> i<n-1 ? null : {d:p.d,k:p.k,v:d3.mean(arr.slice(i-n+1,i+1),q=>q.v)}).filter(Boolean);
+}
+
+// ---------------------------------------------------------------- range toggles
+const RANGES = {
+  infHero:   [["5y","5Y"],["10y","10Y"],["1991","Since 1991"]],
+  unemp:     [["10y","10Y"],["25y","25Y"],["all","Since 1976"]],
+  workRates: [["10y","10Y"],["all","Since 1976"]],
+  prodIdx:   [["2015","Since 2015"],["2010","Since 2010"]],
+  realWage:  [["10y","10Y"],["all","Since 1998"]],
+  ulc:       [["10y","10Y"],["all","Since 1992"]],
+  momentum:  [["5y","5Y"],["10y","10Y"],["all","Since 1992"]],
+  compLine:  [["5y","5Y"],["all","Since 2015"]],
+};
+const DEFAULT_RANGE = { infHero:"10y", unemp:"25y", workRates:"10y", prodIdx:"2015",
+                        realWage:"10y", ulc:"10y", momentum:"5y", compLine:"all" };
+function rangeStart(key){
+  const now = latestDate();
+  if(key==="all") return null;
+  if(/^\d+y$/.test(key)) return d3.timeYear.offset(now, -parseInt(key));
+  if(/^\d{4}$/.test(key)) return new Date(+key,0,1);
+  return null;
+}
+function latestDate(){ return toDate(D.jobs.latest); }
+
+function buildRangeToggles(){
+  document.querySelectorAll(".ranges").forEach(el=>{
+    const id = el.dataset.chart;
+    RANGE[id] = RANGE[id] || DEFAULT_RANGE[id];
+    el.innerHTML = RANGES[id].map(([k,l])=>`<button data-k="${k}" class="${RANGE[id]===k?"on":""}">${l}</button>`).join("");
+    el.onclick = e=>{
+      const b = e.target.closest("button"); if(!b) return;
+      e.stopPropagation();
+      RANGE[id] = b.dataset.k;
+      el.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b));
+      CHARTS[id]();
+    };
+  });
+}
+
+// ---------------------------------------------------------------- tooltip
+const tip = d3.select("#tip");
+function showTip(html, ev){
+  tip.html(html).style("opacity",1);
+  const w = tip.node().offsetWidth, h = tip.node().offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY - h - 10;
+  if(x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+  if(y < 8) y = ev.clientY + 16;
+  tip.style("left",x+"px").style("top",y+"px");
+}
+function hideTip(){ tip.style("opacity",0); }
+
+// ---------------------------------------------------------------- chart scaffolding
+function scaffold(sel, h, m){
+  const el = document.querySelector(sel); el.innerHTML = "";
+  const w = el.clientWidth || 800; h = h || 300; m = m || {t:16,r:20,b:30,l:42};
+  const svg = d3.select(el).append("svg").attr("viewBox",`0 0 ${w} ${h}`).attr("width","100%").attr("height",h);
+  const g = svg.append("g").attr("transform",`translate(${m.l},${m.t})`);
+  return {svg,g,w,h,m,iw:w-m.l-m.r,ih:h-m.t-m.b};
+}
+function gridY(g,y,iw,ticks){
+  g.append("g").attr("class","axis gridy").call(d3.axisLeft(y).ticks(ticks||5).tickSize(-iw).tickFormat(""))
+    .call(s=>s.select(".domain").remove())
+    .call(s=>s.selectAll(".tick line").attr("class","gridline"));
+}
+function xAxis(g,x,ih,iw){
+  const n = Math.max(2, Math.floor(iw/80));
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`)
+    .call(d3.axisBottom(x).ticks(n).tickSizeOuter(0));
+}
+function drawPath(path,dur,delay){
+  const len = path.node().getTotalLength();
+  path.attr("stroke-dasharray", `${len} ${len}`).attr("stroke-dashoffset", len)
+    .transition().duration(dur).delay(delay||0).ease(d3.easeSinInOut).attr("stroke-dashoffset",0)
+    .on("end",function(){ const d=d3.select(this).attr("data-dash"); d3.select(this).attr("stroke-dasharray", d||null); });
+}
+function recessionBands(g,x,ih){
+  const [x0,x1] = x.domain();
+  D.recessions.forEach(([a,b])=>{
+    const s = toDate(a), e = d3.timeMonth.offset(toDate(b),1);
+    if(e < x0 || s > x1) return;
+    const xa = x(s<x0?x0:s), xb = x(e>x1?x1:e);
+    g.append("rect").attr("x",xa).attr("y",0).attr("width",Math.max(1,xb-xa)).attr("height",ih).attr("fill",REC);
+  });
+}
+function targetBand(g,y,iw){
+  const [lo,hi] = y.domain();
+  const a = Math.max(lo,1), b = Math.min(hi,3);
+  if(b<=a) return;
+  g.append("rect").attr("x",0).attr("width",iw).attr("y",y(b)).attr("height",y(a)-y(b)).attr("fill",BAND);
+  if(lo<2 && hi>2) g.append("line").attr("x1",0).attr("x2",iw).attr("y1",y(2)).attr("y2",y(2))
+    .attr("stroke",C.green).attr("stroke-width",1).attr("stroke-dasharray","3,3").attr("opacity",.7);
+}
+function zeroLine(g,y,iw){
+  const [lo,hi]=y.domain(); if(lo<0 && hi>0)
+    g.append("line").attr("x1",0).attr("x2",iw).attr("y1",y(0)).attr("y2",y(0)).attr("stroke",C.muted).attr("stroke-width",1).attr("opacity",.6);
+}
+
+// Multi-series time line chart with crosshair tooltip.
+// series: [{data:[{d,k,v}], color, label, width, dash, fmt}]
+function timeLine(sel, series, opts){
+  opts = opts||{};
+  const {g,iw,ih} = scaffold(sel, opts.h);
+  const all = series.flatMap(s=>s.data);
+  if(!all.length) return;
+  const x = d3.scaleTime().domain(opts.xDomain || d3.extent(all,p=>p.d)).range([0,iw]);
+  let lo = d3.min(all,p=>p.v), hi = d3.max(all,p=>p.v);
+  if(opts.band){ lo = Math.min(lo,1); hi = Math.max(hi,3); }
+  if(opts.zero){ lo = Math.min(lo,0); }
+  const pad = (hi-lo)*0.08 || 1;
+  const y = d3.scaleLinear().domain([lo-pad, hi+pad]).nice().range([ih,0]);
+
+  if(opts.recessions) recessionBands(g,x,ih);
+  if(opts.shade) opts.shade(g,x,y,ih);
+  if(opts.band) targetBand(g,y,iw);
+  gridY(g,y,iw);
+  zeroLine(g,y,iw);
+  xAxis(g,x,ih,iw);
+  g.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(5).tickFormat(opts.yFmt || (v=>v+"%")));
+  if(opts.gapFill) opts.gapFill(g,x,y);
+
+  series.forEach((s,i)=>{
+    const ln = d3.line().defined(p=>p.v!=null).x(p=>x(p.d)).y(p=>y(p.v)).curve(d3.curveMonotoneX);
+    const p = g.append("path").datum(s.data).attr("fill","none").attr("stroke",s.color)
+      .attr("stroke-width",s.width||2.2).attr("stroke-linecap","round").attr("stroke-linejoin","round").attr("d",ln);
+    if(s.dash){ p.attr("data-dash",s.dash); }
+    drawPath(p, DUR+300, i*150);
+  });
+  // latest-value dots
+  series.forEach(s=>{
+    const last = s.data[s.data.length-1]; if(!last) return;
+    g.append("circle").attr("cx",x(last.d)).attr("cy",y(last.v)).attr("r",0).attr("fill",s.color)
+      .transition().delay(DUR+200).duration(300).ease(d3.easeBackOut.overshoot(2)).attr("r",3.5);
+  });
+
+  // crosshair
+  const cross = g.append("line").attr("y1",0).attr("y2",ih).attr("stroke",C.txt).attr("stroke-opacity",.25).style("display","none");
+  const dots = series.map(s=>g.append("circle").attr("r",4).attr("fill","#fff").attr("stroke",s.color).attr("stroke-width",2).style("display","none"));
+  const bis = d3.bisector(p=>p.d).center;
+  g.append("rect").attr("width",iw).attr("height",ih).attr("fill","transparent")
+    .on("mousemove",function(ev){
+      const dt = x.invert(d3.pointer(ev,this)[0]);
+      const rows = []; let shownD = null;
+      series.forEach((s,i)=>{
+        if(!s.data.length){ dots[i].style("display","none"); return; }
+        const p = s.data[bis(s.data,dt)];
+        if(!p || Math.abs(p.d-dt) > 1000*60*60*24*100){ dots[i].style("display","none"); return; }
+        shownD = shownD || p;
+        dots[i].style("display",null).attr("cx",x(p.d)).attr("cy",y(p.v));
+        rows.push(`<span class="k" style="background:${s.color}"></span>${s.label}: <b>${(s.fmt||opts.tipFmt||(v=>f1(v)+"%"))(p.v)}</b>`);
+      });
+      if(!shownD){ hideTip(); return; }
+      cross.style("display",null).attr("x1",x(shownD.d)).attr("x2",x(shownD.d));
+      showTip(`<b>${labelOf(shownD.k)}</b><br>${rows.join("<br>")}`, ev);
+    })
+    .on("mouseleave",()=>{ cross.style("display","none"); dots.forEach(d=>d.style("display","none")); hideTip(); });
+}
+
+// Bars around zero with an optional moving-average line.
+function timeBars(sel, data, opts){
+  opts = opts||{};
+  const {g,iw,ih} = scaffold(sel, opts.h || 260);
+  const x = d3.scaleBand().domain(data.map(p=>p.k)).range([0,iw]).padding(0.18);
+  const ext = d3.extent(data.concat(opts.avg||[]),p=>p.v);
+  const lo = Math.min(0,ext[0]), hi = Math.max(0,ext[1], opts.ref||0);
+  const pad = (hi-lo)*0.08;
+  const y = d3.scaleLinear().domain([lo-pad,hi+pad]).nice().range([ih,0]);
+  gridY(g,y,iw);
+  const step = Math.ceil(data.length / Math.max(2, Math.floor(iw/62)));
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`)
+    .call(d3.axisBottom(x).tickValues(x.domain().filter((_,i)=>(data.length-1-i)%step===0)).tickFormat(k=>{
+      if(k.includes("Q")) return k.replace("-"," ");
+      const [yy,m]=k.split("-"); return `${MONTHS[+m-1]} ’${yy.slice(2)}`; }).tickSizeOuter(0));
+  g.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(5).tickFormat(opts.yFmt||(v=>v)));
+  const pos = opts.pos||C.navy, neg = opts.neg||C.accent;
+  g.selectAll(".b").data(data).join("rect")
+    .attr("x",p=>x(p.k)).attr("width",x.bandwidth()).attr("rx",1.5)
+    .attr("fill",p=>p.v>=0?pos:neg).attr("opacity",.9)
+    .attr("y",y(0)).attr("height",0)
+    .transition().duration(DUR).delay((_,i)=>i*14).ease(EASE)
+    .attr("y",p=>p.v>=0?y(p.v):y(0)).attr("height",p=>Math.abs(y(p.v)-y(0)));
+  g.append("line").attr("x1",0).attr("x2",iw).attr("y1",y(0)).attr("y2",y(0)).attr("stroke",C.muted).attr("opacity",.6);
+  if(opts.ref!=null){
+    g.append("line").attr("x1",0).attr("x2",iw).attr("y1",y(opts.ref)).attr("y2",y(opts.ref))
+      .attr("stroke",C.navy).attr("stroke-width",1.5).attr("stroke-dasharray","5,4").attr("opacity",.7);
+  }
+  if(opts.avg){
+    const xc = k=>x(k)+x.bandwidth()/2;
+    const avg = opts.avg.filter(p=>x(p.k)!=null);
+    const ln = d3.line().x(p=>xc(p.k)).y(p=>y(p.v)).curve(d3.curveMonotoneX);
+    drawPath(g.append("path").datum(avg).attr("fill","none").attr("stroke",opts.avgColor||C.tan).attr("stroke-width",2.5)
+      .attr("stroke-linecap","round").attr("d",ln), DUR+300, 200);
+  }
+  const avgBy = new Map((opts.avg||[]).map(p=>[p.k,p.v]));
+  g.selectAll(".hit").data(data).join("rect").attr("x",p=>x(p.k)-x.step()*x.paddingInner()/2).attr("width",x.step())
+    .attr("y",0).attr("height",ih).attr("fill","transparent")
+    .on("mousemove",(ev,p)=>{
+      const a = avgBy.get(p.k);
+      showTip(`<b>${labelOf(p.k)}</b><br>${opts.label||"Value"}: <b>${(opts.tipFmt||sgn1)(p.v)}</b>`+
+        (a!=null?`<br>${opts.avgLabel||"Avg"}: <b>${(opts.tipFmt||sgn1)(a)}</b>`:""), ev);
+    })
+    .on("mouseleave",hideTip);
+}
+
+// Dumbbell: hollow dot (before) -> filled dot (now), one row per item.
+// rows: [{key,label,a,b}]; higher-is-worse colouring by default.
+function dumbbell(sel, rows, opts){
+  opts = opts||{};
+  const rowH = 30;
+  const el = document.querySelector(sel);
+  const longest = d3.max(rows, r=>r.label.length);
+  const labW = Math.min((el.clientWidth||800)*0.42, Math.max(60, longest*6.6 + 16));
+  const {g,iw,ih} = scaffold(sel, rows.length*rowH + 40, {t:10,r:56,b:28,l:labW});
+  const vals = rows.flatMap(r=>[r.a,r.b]).filter(v=>v!=null);
+  const lo = Math.min(0,d3.min(vals)), hi = Math.max(opts.ref||0, d3.max(vals));
+  const x = d3.scaleLinear().domain([lo,hi]).nice().range([0,iw]);
+  const y = d3.scaleBand().domain(rows.map(r=>r.key)).range([0,ih]).padding(0.3);
+  g.append("g").attr("class","axis gridy").call(d3.axisBottom(x).ticks(6).tickSize(ih).tickFormat(""))
+    .call(s=>s.select(".domain").remove()).call(s=>s.selectAll(".tick line").attr("class","gridline"));
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`).call(d3.axisBottom(x).ticks(6).tickFormat(v=>v+"%").tickSizeOuter(0));
+  if(lo<0) g.append("line").attr("x1",x(0)).attr("x2",x(0)).attr("y1",0).attr("y2",ih).attr("stroke",C.muted).attr("opacity",.6);
+  if(opts.ref!=null) g.append("line").attr("x1",x(opts.ref)).attr("x2",x(opts.ref)).attr("y1",0).attr("y2",ih)
+    .attr("stroke",C.green).attr("stroke-dasharray","3,3").attr("opacity",.8);
+  const worse = r => (opts.lowerIsWorse ? r.b < r.a : r.b > r.a);
+  const row = g.selectAll(".dumb-row").data(rows).join("g")
+    .attr("class",r=>"dumb-row"+(opts.selected===r.key?" sel":""))
+    .attr("transform",r=>`translate(0,${y(r.key)+y.bandwidth()/2})`);
+  row.append("rect").attr("class","dumb-hit").attr("x",-labW).attr("y",-rowH/2).attr("width",iw+labW+50).attr("height",rowH).attr("fill","transparent");
+  row.append("text").attr("x",-10).attr("dy","0.35em").attr("text-anchor","end").attr("font-size","12px")
+    .attr("fill",C.txt).attr("font-weight",r=>r.bold?600:400).text(r=>r.label);
+  row.append("line").attr("x1",r=>x(r.a)).attr("x2",r=>x(r.a)).attr("stroke",r=>worse(r)?C.accent:C.green)
+    .attr("stroke-width",2.5).attr("opacity",.45)
+    .transition().duration(DUR).delay((_,i)=>i*40).ease(EASE).attr("x2",r=>x(r.b));
+  row.append("circle").attr("cx",r=>x(r.a)).attr("r",5).attr("fill","#fff").attr("stroke",C.muted).attr("stroke-width",2);
+  row.append("circle").attr("cx",r=>x(r.a)).attr("r",6).attr("fill",r=>worse(r)?C.accent:C.green)
+    .transition().duration(DUR).delay((_,i)=>i*40).ease(EASE).attr("cx",r=>x(r.b));
+  row.append("text").attr("x",iw+8).attr("dy","0.35em").attr("font-size","11.5px").attr("font-weight",600)
+    .attr("fill",r=>worse(r)?C.accent:C.green).text(r=>f1(r.b)+"%");
+  row.on("mousemove",(ev,r)=>showTip(`<b>${r.label}</b><br>A year ago: <b>${f1(r.a)}%</b><br>Now: <b>${f1(r.b)}%</b><br>Change: <b>${sgn1(r.b-r.a)} pts</b>`,ev))
+     .on("mouseleave",hideTip);
+  if(opts.onClick) row.on("click",(ev,r)=>opts.onClick(r));
+}
+
+// Year x month heatmap of y/y inflation, diverging around the 2% target.
+function heatmap(sel, data){
+  const byYear = d3.group(data, p=>p.d.getFullYear());
+  const years = Array.from(byYear.keys()).sort((a,b)=>a-b);
+  const el = document.querySelector(sel);
+  const narrow = (el.clientWidth||800) < 600;
+  const cellH = narrow ? 4 : 5;
+  const {g,iw,ih} = scaffold(sel, years.length*cellH + 70, {t:28,r:12,b:38,l:44});
+  const x = d3.scaleBand().domain(d3.range(12)).range([0,iw]).padding(0.04);
+  const y = d3.scaleBand().domain(years).range([0,ih]);
+  const color = d3.scaleDiverging([-4, 2, 12], t=>d3.interpolateRdBu(1-t)).clamp(true);
+  g.append("g").attr("class","axis").attr("transform","translate(0,-6)")
+    .call(d3.axisTop(x).tickFormat(i=>narrow?MONTHS[i][0]:MONTHS[i]).tickSize(0)).call(s=>s.select(".domain").remove());
+  g.append("g").attr("class","axis")
+    .call(d3.axisLeft(y).tickValues(years.filter(yr=>yr%10===0)).tickSize(0)).call(s=>s.select(".domain").remove());
+  g.selectAll(".cell").data(data).join("rect")
+    .attr("x",p=>x(p.d.getMonth())).attr("y",p=>y(p.d.getFullYear())).attr("width",x.bandwidth()).attr("height",y.bandwidth()+0.5)
+    .attr("fill",p=>color(p.v)).attr("opacity",0)
+    .on("mousemove",(ev,p)=>showTip(`<b>${labelOf(p.k)}</b><br>CPI y/y: <b>${f1(p.v)}%</b>`,ev))
+    .on("mouseleave",hideTip)
+    .transition().duration(500).delay(p=>(p.d.getFullYear()-years[0])*8).attr("opacity",1);
+  // legend
+  const lw = Math.min(260, iw*0.6), lg = g.append("g").attr("transform",`translate(${(iw-lw)/2},${ih+14})`);
+  const defs = g.append("defs"), gid = "hmgrad";
+  const grad = defs.append("linearGradient").attr("id",gid);
+  d3.range(0,1.01,0.1).forEach(t=>grad.append("stop").attr("offset",t).attr("stop-color",color(-4+t*16)));
+  lg.append("rect").attr("width",lw).attr("height",8).attr("rx",2).attr("fill",`url(#${gid})`);
+  const ls = d3.scaleLinear().domain([-4,12]).range([0,lw]);
+  lg.append("g").attr("class","axis").attr("transform","translate(0,8)")
+    .call(d3.axisBottom(ls).tickValues([-4,0,2,6,12]).tickFormat(v=>(v===12?"12%+":v===-4?"≤−4%":v+"%")).tickSize(3))
+    .call(s=>s.select(".domain").remove());
+}
+
+// ---------------------------------------------------------------- tiles & text
+function tile(label, val, note, opts){
+  opts = opts||{};
+  return `<div class="stat ${opts.accent?"accent":""}"><div class="label">${label}</div>
+    <div class="val ${opts.cls||""}">${val}</div>${note?`<div class="note">${note}</div>`:""}</div>`;
+}
+const pctVal = v => v==null ? "—" : `${f1(v)}<small>%</small>`;
+// Colour inflation relative to the 1-3% range
+const infCls = v => v==null?"":(v>3?"bad":(v<1?"warn":"good"));
+
+function renderText(){
+  const i = D.inflation, t = i.tiles, j = D.jobs.tiles, w = D.wages.tiles, p = D.productivity.tiles;
+
+  document.getElementById("subtitle").innerHTML =
+    `Statistics Canada · CPI <b>${labelOf(i.latest)}</b> · Labour Force Survey <b>${labelOf(D.jobs.latest)}</b> · `+
+    `GDP <b>${labelOf(D.productivity.gdp_latest)}</b> · Productivity <b>${labelOf(D.productivity.latest)}</b>`;
+  document.getElementById("inf-asof").textContent = `CPI · ${labelOf(i.latest)}`;
+  document.getElementById("inf2-asof").textContent = `CPI · ${labelOf(i.latest)}`;
+  document.getElementById("jobs-asof").textContent = `Labour Force Survey · ${labelOf(D.jobs.latest)}`;
+  document.getElementById("prod-asof").textContent = `Productivity ${labelOf(D.productivity.latest)} · GDP ${labelOf(D.productivity.gdp_latest)} · Wages ${labelOf(D.wages.latest)}`;
+
+  // Inflation takeaway: headline vs core, plus the biggest movers
+  const aggregates = new Set(["cpi_goods","cpi_services","cpi_ex_food_energy","cpi_energy","cpi_transport","cpi_shelter","cpi_food"]);
+  const movers = i.components.filter(c=>!aggregates.has(c.key)).sort((a,b)=>Math.abs(b.latest)-Math.abs(a.latest)).slice(0,2);
+  const gap = t.yoy.value - t.core_trim.value;
+  document.getElementById("inf-take").innerHTML = document.getElementById("inf2-take").innerHTML =
+    `Headline inflation is <b>${f1(t.yoy.value)}%</b>, ${gap>0.5?"well above":gap<-0.5?"below":"in line with"} core trim at <b>${f1(t.core_trim.value)}%</b>. `+
+    `Biggest movers: ${movers.map(c=>`${c.label} <b>${sgn1(c.latest)}%</b>`).join(", ")}.`;
+
+  const infTiles = [
+    tile("Headline CPI", pctVal(t.yoy.value), `year over year · ${labelOf(t.yoy.period)}`, {accent:1, cls:infCls(t.yoy.value)}),
+    tile("CPI-trim", pctVal(t.core_trim.value), "Bank of Canada core", {cls:infCls(t.core_trim.value)}),
+    tile("CPI-median", pctVal(t.core_median.value), "Bank of Canada core", {cls:infCls(t.core_median.value)}),
+    tile("3-month pace", pctVal(t.ann_3m.value), "annualized, seasonally adj.", {cls:infCls(t.ann_3m.value)}),
+    tile("Above 2%", `${t.months_above_2}<small> mo</small>`, "consecutive months of y/y > 2%"),
+  ].join("");
+  document.getElementById("inf-stats").innerHTML = infTiles;
+  document.getElementById("inf2-stats").innerHTML = infTiles;
+
+  const urDelta = j.unemp_rate.value - j.unemp_rate_prev;
+  document.getElementById("jobs-take").innerHTML =
+    `Unemployment is <b>${f1(j.unemp_rate.value)}%</b> (${urDelta===0?"unchanged":(urDelta>0?"up ":"down ")+f1(Math.abs(urDelta))+" pts"} on the month). `+
+    `Employment ${j.jobs_change.value>=0?"rose":"fell"} <b>${f1(Math.abs(j.jobs_change.value))}k</b>, but the 3-month average is <b>${sgn1(j.jobs_change_3m_avg)}k</b> a month.`;
+  document.getElementById("jobs-stats").innerHTML = [
+    tile("Unemployment", pctVal(j.unemp_rate.value), `${urDelta>=0?"▲":"▼"} ${f1(Math.abs(urDelta))} pts vs last month`, {accent:1, cls:urDelta>0?"bad":(urDelta<0?"good":"")}),
+    tile("Jobs added", `${sgn1(j.jobs_change.value)}<small>k</small>`, `3-mo avg ${sgn1(j.jobs_change_3m_avg)}k`, {cls:j.jobs_change.value>=0?"good":"bad"}),
+    tile("Prime-age employment", pctVal(j.prime_emp_rate.value), "ages 25–54"),
+    tile("Participation", pctVal(j.part_rate.value), "15+"),
+    tile("Employment rate", pctVal(j.emp_rate.value), "15+"),
+    tile("Youth unemployment", pctVal(j.youth_unemp.value), "ages 15–24", {cls:"warn"}),
+  ].join("");
+
+  const real = w.real_wage_gap.value;
+  document.getElementById("prod-take").innerHTML =
+    `Business-sector productivity is <b>${sgn1(p.prod_yoy.value)}%</b> on a year ago, while unit labour costs are up <b>${f1(p.ulc_yoy.value)}%</b>. `+
+    `Wages are growing <b>${f1(w.wage_yoy.value)}%</b>, ${real<0?`<b>${f1(Math.abs(real))} pts behind</b>`:`<b>${f1(real)} pts ahead of</b>`} inflation.`;
+  document.getElementById("prod-stats").innerHTML = [
+    tile("Productivity", `${sgn1(p.prod_qoq_ann.value)}<small>%</small>`, `q/q annualized · ${labelOf(p.prod_qoq_ann.period)}`, {accent:1, cls:p.prod_qoq_ann.value>=0?"good":"bad"}),
+    tile("Productivity y/y", `${sgn1(p.prod_yoy.value)}<small>%</small>`, "business sector", {cls:p.prod_yoy.value>=1?"good":(p.prod_yoy.value<0?"bad":"warn")}),
+    tile("Unit labour cost", pctVal(p.ulc_yoy.value), "y/y", {cls:p.ulc_yoy.value>3?"bad":""}),
+    tile("Monthly GDP", `${sgn2(p.gdp_mom.value)}<small>%</small>`, `m/m · ${labelOf(p.gdp_mom.period)} · ${sgn1(p.gdp_yoy.value)}% y/y`, {cls:p.gdp_mom.value>=0?"good":"bad"}),
+    tile("Avg hourly wage", `$${f2(w.avg_hourly.value)}`, `${sgn1(w.wage_yoy.value)}% y/y · ${labelOf(w.avg_hourly.period)}`),
+    tile("Real wage growth", `${sgn1(real)}<small> pts</small>`, "wages minus CPI", {cls:real>=0?"good":"bad"}),
+  ].join("");
+
+  document.getElementById("footer").innerHTML =
+    `Source: Statistics Canada, tables ${D.meta.tables.join(", ")}. Recession dates approximate the C.D. Howe Institute Business Cycle Council.<br>`+
+    `Data refreshed ${new Date(D.meta.generated).toLocaleString()}`;
+}
+
+// ---------------------------------------------------------------- charts
+const CHARTS = {
+  infHero(){
+    const s = rangeStart(RANGE.infHero);
+    timeLine("#infHero", [
+      {data:since(pts(D.inflation.core.core_median),s), color:C.purple, label:"CPI-median", width:1.8},
+      {data:since(pts(D.inflation.core.core_trim),s), color:C.navy, label:"CPI-trim", width:1.8},
+      {data:since(pts(D.inflation.yoy),s), color:C.accent, label:"Headline CPI", width:2.6},
+    ], {band:true, recessions:true, h:320});
+  },
+  unemp(){
+    const s = rangeStart(RANGE.unemp);
+    timeLine("#unemp", [
+      {data:since(pts(D.jobs.unemp_rate),s), color:C.navy, label:"Unemployment", width:2.6},
+    ], {recessions:true, h:320});
+  },
+  jobsBars(){
+    const all = pts(D.jobs.change);
+    const start = d3.timeMonth.offset(toDate(D.jobs.latest), -35);
+    timeBars("#jobsBars", since(all,start), {avg:since(rollingMean(all,3),start), label:"Jobs", avgLabel:"3-mo avg", tipFmt:v=>sgn1(v)+"k", yFmt:v=>v+"k"});
+  },
+  jobsProv(){
+    const rows = D.jobs.provinces.map(p=>({key:p.code,label:PROV_SHORT[p.code],a:p.year_ago,b:p.latest})).sort((a,b)=>b.b-a.b);
+    dumbbell("#jobsProv", rows, {});
+  },
+  workRates(){
+    const s = rangeStart(RANGE.workRates);
+    timeLine("#workRates", [
+      {data:since(pts(D.jobs.emp_rate),s), color:C.purple, label:"Employment rate"},
+      {data:since(pts(D.jobs.part_rate),s), color:C.navy, label:"Participation"},
+      {data:since(pts(D.jobs.prime_emp_rate),s), color:C.green, label:"Prime-age employment", width:2.6},
+    ], {recessions:true});
+  },
+  prodIdx(){
+    const s = new Date(+RANGE.prodIdx,0,1);
+    const ix = D.productivity.index_2019q4;
+    timeLine("#prodIdx", [
+      {data:since(pts(ix.prod_hours),s), color:C.tan, label:"Hours worked"},
+      {data:since(pts(ix.prod_real_gdp),s), color:C.navy, label:"Real output"},
+      {data:since(pts(ix.prod_labour),s), color:C.green, label:"Productivity", width:2.8},
+    ], {recessions:true, yFmt:v=>v, tipFmt:f1, h:320,
+        shade:(g,x,y)=>{ const [lo,hi]=y.domain(); if(lo<100&&hi>100) g.append("line").attr("x1",0).attr("x2",x.range()[1]).attr("y1",y(100)).attr("y2",y(100)).attr("stroke",C.muted).attr("stroke-dasharray","3,3").attr("opacity",.7); }});
+  },
+  realWage(){
+    const s = rangeStart(RANGE.realWage);
+    const wg = since(pts(D.wages.wage_yoy),s), cp = since(pts(D.wages.cpi_yoy),s);
+    const cpBy = new Map(cp.map(p=>[p.k,p.v]));
+    const joined = wg.filter(p=>cpBy.has(p.k)).map(p=>({d:p.d,w:p.v,c:cpBy.get(p.k)}));
+    timeLine("#realWage", [
+      {data:cp, color:C.accent, label:"CPI"},
+      {data:wg, color:C.navy, label:"Wages", width:2.6},
+    ], {zero:true, gapFill:(g,x,y)=>{
+      // Green where wages > CPI, red where CPI > wages
+      const area = (above)=>d3.area().curve(d3.curveMonotoneX).x(p=>x(p.d))
+        .y0(p=>y(p.c)).y1(p=>y(above ? Math.max(p.w,p.c) : Math.min(p.w,p.c)));
+      g.append("path").datum(joined).attr("d",area(true)).attr("fill","rgba(46,139,87,.18)");
+      g.append("path").datum(joined).attr("d",area(false)).attr("fill","rgba(196,30,58,.15)");
+    }});
+  },
+  ulc(){
+    const s = rangeStart(RANGE.ulc);
+    timeLine("#ulc", [
+      {data:since(pts(D.productivity.core_trim_q),s), color:C.navy, label:"CPI-trim"},
+      {data:since(pts(D.productivity.ulc_yoy),s), color:C.orange, label:"Unit labour cost", width:2.6},
+    ], {band:true, recessions:true});
+  },
+  prodBars(){
+    const start = d3.timeMonth.offset(toDate(D.productivity.latest), -45);
+    const q = since(pts(D.productivity.prod_qoq_ann),start);
+    const yy = since(pts(D.productivity.prod_yoy),start);
+    timeBars("#prodBars", q, {pos:C.green, avg:yy, avgColor:C.navy, label:"q/q ann.", avgLabel:"y/y", tipFmt:v=>sgn1(v)+"%", yFmt:v=>v+"%"});
+  },
+  gdpBars(){
+    const all = pts(D.productivity.gdp_mom);
+    const start = d3.timeMonth.offset(toDate(D.productivity.gdp_latest), -35);
+    timeBars("#gdpBars", since(all,start), {avg:since(rollingMean(all,3),start), label:"GDP m/m", avgLabel:"3-mo avg", tipFmt:v=>sgn2(v)+"%", yFmt:v=>v+"%"});
+  },
+
+  // ---- inflation detail
+  momentum(){
+    const s = rangeStart(RANGE.momentum);
+    timeLine("#momentum", [
+      {data:since(pts(D.inflation.yoy),s||new Date(1992,0,1)), color:C.accent, label:"Year over year", width:2.4},
+      {data:since(pts(D.inflation.ann_3m),s), color:C.orange, label:"3-mo annualized", width:2},
+    ], {band:true, recessions:true, h:320});
+  },
+  momBars(){
+    const start = d3.timeMonth.offset(toDate(D.inflation.latest), -35);
+    timeBars("#momBars", since(pts(D.inflation.mom_sa),start), {pos:C.accent, neg:C.green, ref:0.165, label:"m/m", tipFmt:v=>sgn2(v)+"%", yFmt:v=>v+"%"});
+  },
+  components(){
+    const order = ["cpi_ex_food_energy","cpi_goods","cpi_services"];
+    const rows = D.inflation.components.map(c=>({key:c.key,label:c.label,a:c.year_ago,b:c.latest,bold:order.includes(c.key)}))
+      .sort((a,b)=>(order.includes(b.key)-order.includes(a.key)) || (b.b-a.b));
+    dumbbell("#components", rows, {ref:2, selected:selectedComp, onClick:r=>{ selectedComp=r.key; CHARTS.components(); CHARTS.provinces(); CHARTS.compLine(); document.getElementById("compLine").closest(".panel").scrollIntoView({behavior:"smooth",block:"center"}); }});
+  },
+  provinces(){
+    const rows = D.inflation.provinces.map(p=>({key:"prov:"+p.code,label:p.label,a:p.year_ago,b:p.latest})).sort((a,b)=>b.b-a.b);
+    dumbbell("#provinces", rows, {ref:2, selected:selectedComp, onClick:r=>{ selectedComp=r.key; CHARTS.components(); CHARTS.provinces(); CHARTS.compLine(); document.getElementById("compLine").closest(".panel").scrollIntoView({behavior:"smooth",block:"center"}); }});
+  },
+  compLine(){
+    let item, label;
+    if(selectedComp && selectedComp.startsWith("prov:")){
+      item = D.inflation.provinces.find(p=>"prov:"+p.code===selectedComp); label = item.label;
+    } else {
+      item = D.inflation.components.find(c=>c.key===selectedComp) || D.inflation.components.find(c=>c.key==="cpi_shelter");
+      selectedComp = item.key; label = item.label;
+    }
+    document.getElementById("compTitle").innerHTML = `${label} vs. Headline <span class="tag">y/y %</span>`;
+    document.getElementById("compLegend").textContent = label;
+    document.getElementById("compCap").textContent = `${label}: ${f1(item.latest)}% year over year in ${labelOf(D.inflation.latest)}, vs. ${f1(item.year_ago)}% a year earlier. Headline CPI for comparison.`;
+    const s = rangeStart(RANGE.compLine) || new Date(2015,0,1);
+    timeLine("#compLine", [
+      {data:since(pts(D.inflation.yoy),s), color:C.accent, label:"Headline CPI", width:1.8},
+      {data:since(pts(item.series),s), color:C.orange, label, width:2.6},
+    ], {band:true, zero:true});
+  },
+  heatmap(){ heatmap("#heatmap", pts(D.inflation.yoy)); },
+  longRun(){
+    const eras = [["1915-01","1920-12","WWI & after"],["1941-01","1951-12","WWII & Korea"],["1973-01","1982-12","Oil shocks"],["1991-02","2020-12","Inflation targeting"],["2021-04","2023-06","Post-COVID surge"]];
+    timeLine("#longRun", [{data:pts(D.inflation.yoy), color:C.accent, label:"CPI y/y", width:1.6}], {zero:true, h:340,
+      shade:(g,x,y,ih)=>eras.forEach(([a,b,l],i)=>{
+        const xa=x(toDate(a)), xb=x(toDate(b));
+        g.append("rect").attr("x",xa).attr("width",xb-xa).attr("y",0).attr("height",ih).attr("fill",i===3?"rgba(46,139,87,.08)":"rgba(212,165,116,.16)");
+        g.append("text").attr("x",(xa+xb)/2).attr("y",12).attr("text-anchor","middle").attr("font-size","10px").attr("fill",C.muted).text(l);
+      })});
+  },
+};
+const VIEW_CHARTS = {
+  overview: ["infHero","unemp","jobsBars","jobsProv","workRates","prodIdx","realWage","ulc","prodBars","gdpBars"],
+  inflation: ["momentum","momBars","components","compLine","provinces","heatmap","longRun"],
+};
+
+// ---------------------------------------------------------------- routing
+function currentView(){ return location.hash==="#inflation" ? "inflation" : "overview"; }
+function route(){
+  const v = currentView();
+  document.getElementById("view-overview").hidden = v!=="overview";
+  document.getElementById("view-inflation").hidden = v!=="inflation";
+  VIEW_CHARTS[v].forEach(id=>CHARTS[id]());
+  window.scrollTo(0,0);
+}
+document.addEventListener("click", e=>{
+  const p = e.target.closest(".panel.clickable");
+  if(p && !e.target.closest(".ranges") && !e.target.closest("a")) location.hash = p.dataset.href;
+});
+
+async function load(){
+  try { D = await (await fetch("data.json?"+Date.now())).json(); }
+  catch(e){ document.getElementById("subtitle").innerHTML = `<div class="err">Could not load data.json: ${e}</div>`; return; }
+  renderText();
+  buildRangeToggles();
+  route();
+  window.addEventListener("hashchange", route);
+  let t; window.addEventListener("resize", ()=>{ clearTimeout(t); t=setTimeout(()=>VIEW_CHARTS[currentView()].forEach(id=>CHARTS[id]()),150); });
+}
+load();
+</script>
+</body>
+</html>

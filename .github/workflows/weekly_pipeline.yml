@@ -42,7 +42,12 @@ jobs:
           exit 1
         }
     
-    - name: Commit and push CSV to repository
+    - name: Build dashboard data
+      run: |
+        # Inflation, jobs, wages, productivity and GDP for dashboard/index.html
+        python3 pipelines/dashboard_export.py
+
+    - name: Commit and push data to repository
       if: success()
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -50,11 +55,11 @@ jobs:
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
         git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}
-        git add data_outputs/inflation_data.csv
+        git add data_outputs/inflation_data.csv dashboard/data.json
         if git diff --staged --quiet; then
           echo "No changes to commit"
         else
-          git commit -m "Update inflation data [skip ci]"
+          git commit -m "Update macro data [skip ci]"
           git push
         fi
     
