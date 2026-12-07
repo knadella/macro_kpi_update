@@ -18,3 +18,9 @@ seeds:
     columns:
       - name: recession_start
         data_tests: [unique, not_null]
+
+  - name: industry_labels
+    description: "Short display names for industries, for chart labels where the full StatCan name will not fit."
+    columns:
+      - name: industry_key
+        data_tests: [unique, not_null]

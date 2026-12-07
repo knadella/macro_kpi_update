@@ -27,10 +27,17 @@ models:
       +materialized: table
       +schema: marts
     reports:
-      # Shaped for one page each; pipelines/export_employment_site.py turns
-      # these into the JSON the D3 page reads.
       +materialized: table
       +schema: reports
+    site:
+      # Written straight to Parquet under dashboard/data/, where DuckDB-WASM
+      # in the browser loads them. One file per cube the page can slice.
+      +materialized: external
+      +format: parquet
+      +options:
+        compression: zstd
+        compression_level: 19
+      +schema: site
 
 seeds:
   macro_kpi:

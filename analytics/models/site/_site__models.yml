@@ -1,0 +1,59 @@
+version: 2
+
+# Each model here is written to dashboard/data/<name>.parquet and loaded by
+# DuckDB-WASM in the employment page. `m` is months since January 1976.
+# Every cube keeps StatCan's own totals (Canada, All genders, 15 years and
+# over, All industries) as ordinary members, so the page selects one member
+# per dimension and never re-aggregates rates or averages.
+
+models:
+  - name: site_labour_force
+    description: "Place x gender x age group x month: rates and counts from the Labour Force Survey."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [m, place, gender, age_group]
+  - name: site_industry
+    description: "Place x industry x month: employment."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [m, place, industry]
+  - name: site_class_of_worker
+    description: "Place x class of worker x gender x month: employment."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [m, place, class_of_worker, gender]
+  - name: site_wages_average_hourly
+    description: "Pay cube, average hourly wage: place x industry x type of work x gender x age group x month."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [m, place, industry, type_of_work, gender, age_group]
+  - name: site_wages_median_hourly
+    description: "Pay cube, median hourly wage: place x industry x type of work x gender x age group x month."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [m, place, industry, type_of_work, gender, age_group]
+  - name: site_wages_employees
+    description: "Pay cube, number of employees: place x industry x type of work x gender x age group x month."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [m, place, industry, type_of_work, gender, age_group]
+  - name: site_unemployment_duration
+    description: "Place x age group x gender x month: long-term unemployment share and average weeks."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [m, place, age_group, gender]
+  - name: site_headline
+    description: "Headline measures per place and month, for the tiles."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [m, place]
+  - name: site_lookups
+    description: "Display order for places and industries, recession spans and the release time."

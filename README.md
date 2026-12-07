@@ -146,28 +146,45 @@ Explore the result with `duckdb data/warehouse/macro.duckdb` (tables are in the
 
 ### Employment page
 
-`dashboard/employment.html` is a D3 page built on the warehouse: headline
-tiles, the unemployment trend, monthly job changes with the survey's margin of
-error, industries, provinces, age and gender, class of worker, wages and
-long-term unemployment. A place filter (Canada or a province) and a period
-filter scope every chart, and both are kept in the URL so a view can be shared.
+`dashboard/employment.html` is an explorer rather than a fixed set of charts.
+DuckDB runs in the reader's browser (DuckDB-WASM) over Parquet files that dbt
+writes, and D3 draws the result, so any combination of place, industry, age,
+gender and month is one click away.
 
-- **Data:** the `reports` schema in dbt (`analytics/models/reports/employment/`)
-  holds one model per view of the page. Everything the page shows is computed
-  there. `pipelines/export_employment_site.py` only serializes those models to
-  `dashboard/employment.json`.
-- **Refresh:** ingest, build, export.
+- **Sentence:** every underlined word is a choice (measure, place, group,
+  comparison period). Tiles at the top jump to a measure.
+- **Timeline:** drag across it to move through months, drag the strip below
+  it to zoom, or press Play. Everything else on the page follows that month.
+- **Breakdowns:** hover a row to preview its history on the timeline, click it
+  to drill in, use + to keep it on the chart for comparison.
+- **Worth a look:** suggested next clicks, recomputed for every view.
+- **Show the SQL:** the queries behind the current view and how long they took.
+
+How it is wired:
+
+- **Data:** `analytics/models/site/` holds one dbt model per file the page
+  loads, materialized straight to `dashboard/data/*.parquet`. Each cube keeps
+  StatCan's own totals as members, so the page picks one member per dimension
+  and never re-averages a rate or a wage. The pay cube (2.2 million rows) is
+  split into one file per measure and loaded only when a reader asks for it.
+- **Refresh:** ingest, then build. There is no separate export step.
 
 ```bash
 analytics/.venv/bin/python pipelines/ingest_statcan_tables.py
 (cd analytics && .venv/bin/dbt build)
-analytics/.venv/bin/python pipelines/export_employment_site.py
 ```
 
 - **Preview:** `python3 -m http.server 8790 --directory dashboard`, then open
   http://localhost:8790/employment.html.
+- **Adding a measure:** add its columns to a model in `models/site/` (or a new
+  cube there), then one entry in `CUBES` or `MEASURES` at the top of the page's
+  script.
 - **Colours:** series, gain/loss and status colours are a validated palette
   with separate light and dark steps. If you change one, re-check it for
   colour-blind separation and contrast against the page's surfaces.
-- **Not wired up yet:** the weekly workflow does not run the ingestion, dbt or
-  this export, and the public site does not publish this page.
+- **Weight:** the first visit downloads the DuckDB engine (about 34 MB before
+  compression, cached afterwards) plus 1.5 MB of data; choosing a pay measure
+  adds about 4 MB.
+- **Not wired up yet:** the weekly workflow does not run the ingestion or dbt,
+  the Parquet files are not committed, and the public site does not publish
+  this page.
