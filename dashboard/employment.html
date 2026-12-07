@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Canada's Job Market · Canadian Macro Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+  /* Colour roles. Series, diverging and status values are the validated
+     reference palette (light and dark steps selected separately). They were
+     checked for colour-blind separation and contrast against these surfaces;
+     re-check before changing any of them (see the README). */
+  :root {
+    color-scheme: light;
+    --plane:#FFF8F0; --surface:#ffffff; --ink:#191919; --ink2:#666666;
+    --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,.10);
+    --series-1:#257de0; --series-2:#f47230; --series-3:#00b894;
+    --series-1-soft:#84b9f3;
+    --pos:#257de0; --neg:#ec4647;
+    --context:#8a8a8a; --band:rgba(25,25,25,.07); --rowsel:rgba(37,125,224,.08);
+    --good:#006c10; --bad:#b92d2e;
+    --tip-bg:#191919; --tip-ink:#efefef; --tip-ink2:#b5b5b5;
+    --serif:'Libre Baskerville',Georgia,serif;
+    --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+      --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10);
+      --series-1:#338ced; --series-2:#e76624; --series-3:#00a888;
+      --series-1-soft:#1757ac;
+      --pos:#338ced; --neg:#eb6263;
+      --context:#7d7d7d; --band:rgba(255,255,255,.08); --rowsel:rgba(51,140,237,.14);
+      --good:#53c556; --bad:#eb6263;
+      --tip-bg:#efefef; --tip-ink:#191919; --tip-ink2:#555555;
+    }
+  }
+
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--plane); color:var(--ink); font-family:var(--sans);
+    font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .container { max-width:1200px; margin:0 auto; padding:2rem 1.25rem 3rem; }
+  @media(min-width:768px){ .container{ padding:2.5rem 3rem 4rem; } }
+  a { color:var(--series-1); }
+
+  header.hero { margin-bottom:1.25rem; }
+  .eyebrow { text-transform:uppercase; font-weight:600; font-size:.72rem; letter-spacing:.12em; color:var(--ink2); }
+  .eyebrow a { color:inherit; text-decoration:none; }
+  .eyebrow a:hover { text-decoration:underline; }
+  h1 { font-family:var(--serif); font-weight:700; font-size:clamp(1.8rem,4vw,2.6rem); line-height:1.2;
+    letter-spacing:-.02em; margin:.35rem 0 .3rem; }
+  .asof { color:var(--ink2); font-size:.9rem; }
+
+  /* One filter row above everything it scopes */
+  .filters { display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; align-items:center;
+    background:var(--plane); padding:.75rem 0; margin-bottom:.75rem; border-bottom:1px solid var(--border); }
+  @media(min-width:768px){ .filters{ position:sticky; top:0; z-index:5; } }
+  .filters label { font-size:.72rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); margin-right:.5rem; }
+  .filters select { font:500 .95rem var(--sans); color:var(--ink); background:var(--surface);
+    border:1px solid var(--axis); border-radius:6px; padding:.4rem .6rem; }
+  .seg { display:inline-flex; border:1px solid var(--axis); border-radius:6px; overflow:hidden; background:var(--surface); }
+  .seg button { font:500 .85rem var(--sans); color:var(--ink2); background:none; border:0; padding:.42rem .75rem; cursor:pointer; }
+  .seg button + button { border-left:1px solid var(--axis); }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:var(--surface); }
+  .seg button:focus-visible, .filters select:focus-visible, summary:focus-visible, svg:focus-visible {
+    outline:2px solid var(--series-1); outline-offset:2px; }
+
+  .takeaway { font-size:1.1rem; line-height:1.6; max-width:62rem; margin:1rem 0 1.5rem; }
+  .takeaway b { font-weight:600; }
+
+  h2 { font-family:var(--serif); font-size:1.35rem; letter-spacing:-.01em; margin:2.5rem 0 .25rem; }
+  .lede { color:var(--ink2); margin:0 0 1rem; max-width:60rem; font-size:.95rem; }
+
+  /* Stat tiles */
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.75rem; }
+  .tile { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:.9rem 1rem; }
+  .tile .t-label { font-size:.8rem; color:var(--ink2); }
+  .tile .t-row { display:flex; align-items:flex-end; justify-content:space-between; gap:.5rem; margin-top:.15rem; }
+  .tile .t-val { font-weight:600; font-size:1.7rem; line-height:1.15; }
+  .tile .t-val small { font-size:.95rem; font-weight:500; color:var(--ink2); margin-left:.1rem; }
+  .tile .t-delta { font-size:.8rem; color:var(--ink2); margin-top:.3rem; }
+  .tile .t-delta.good { color:var(--good); } .tile .t-delta.bad { color:var(--bad); }
+  .tile svg { flex:none; }
+
+  .grid2 { display:grid; grid-template-columns:1fr; gap:1rem; }
+  @media(min-width:960px){ .grid2{ grid-template-columns:1fr 1fr; } }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:1.25rem 1.25rem 1rem; margin-bottom:1rem; min-width:0; }
+  .grid2 .card { margin-bottom:0; }
+  .grid2 { margin-bottom:1rem; }
+  .card h3 { font-size:1.05rem; font-weight:600; margin:0; }
+  .card .sub { color:var(--ink2); font-size:.86rem; margin:.2rem 0 .8rem; }
+  .card .insight { font-size:.86rem; margin:.6rem 0 0; }
+  .card .insight b { font-weight:600; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:.3rem 1.1rem; font-size:.8rem; color:var(--ink2); margin-bottom:.5rem; }
+  .legend span { display:inline-flex; align-items:center; gap:.4rem; }
+  .key { display:inline-block; flex:none; }
+  .key.line { width:16px; height:2px; border-radius:1px; }
+  .key.box { width:11px; height:11px; border-radius:2px; }
+  .key.dot { width:10px; height:10px; border-radius:50%; }
+
+  svg { display:block; max-width:100%; touch-action:pan-y; }
+  .axis text { fill:var(--ink2); font-family:var(--sans); font-size:11px; font-variant-numeric:tabular-nums; }
+  .axis path, .axis line { stroke:var(--axis); }
+  .gridlines line { stroke:var(--grid); }
+  .gridlines path { display:none; }
+  .lbl { font-family:var(--sans); font-size:12px; fill:var(--ink); }
+  .lbl.sec { fill:var(--ink2); }
+  .lbl.num { font-variant-numeric:tabular-nums; }
+  .lbl.strong { font-weight:600; }
+  .rowhit { fill:transparent; }
+  .row.clickable { cursor:pointer; }
+  .row:hover .rowhit, .row.sel .rowhit { fill:var(--rowsel); }
+  .empty { color:var(--ink2); font-size:.9rem; padding:2.5rem 0; text-align:center; }
+
+  details.tbl { margin-top:.6rem; font-size:.8rem; }
+  details.tbl summary { cursor:pointer; color:var(--ink2); width:fit-content; }
+  .tblwrap { max-height:260px; overflow:auto; margin-top:.5rem; border:1px solid var(--border); border-radius:6px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { padding:.3rem .6rem; text-align:right; border-bottom:1px solid var(--grid); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { position:sticky; top:0; background:var(--surface); font-weight:600; color:var(--ink2); }
+
+  #tip { position:fixed; pointer-events:none; z-index:20; background:var(--tip-bg); color:var(--tip-ink);
+    font-size:.8rem; line-height:1.45; padding:.5rem .7rem; border-radius:6px; opacity:0; transition:opacity .1s;
+    box-shadow:0 4px 16px rgba(0,0,0,.25); max-width:280px; }
+  #tip .tt { color:var(--tip-ink2); margin-bottom:.15rem; }
+  #tip .tr { display:flex; align-items:center; gap:.45rem; white-space:nowrap; }
+  #tip .tr b { font-weight:600; font-variant-numeric:tabular-nums; }
+  #tip .tr span.n { color:var(--tip-ink2); }
+  #tip .tk { width:12px; height:2px; border-radius:1px; flex:none; }
+  #tip .tnote { color:var(--tip-ink2); margin-top:.2rem; white-space:normal; }
+
+  footer { color:var(--ink2); font-size:.78rem; margin-top:2.5rem; line-height:1.6; border-top:1px solid var(--border); padding-top:1rem; }
+  footer p { margin:.4rem 0; }
+  .err { background:var(--surface); border:1px solid var(--bad); border-radius:8px; padding:1rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="hero">
+    <div class="eyebrow"><a href="./">Canadian Macro Monitor</a> · Employment</div>
+    <h1>Canada's job market</h1>
+    <div class="asof" id="asof">Loading…</div>
+  </header>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <div><label for="geo">Place</label><select id="geo"></select></div>
+    <div><label id="range-label">Period</label><span class="seg" id="range" role="group" aria-labelledby="range-label"></span></div>
+  </div>
+
+  <p class="takeaway" id="takeaway"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Is it getting easier or harder to find work?</h2>
+  <p class="lede">The unemployment rate is the share of people who want a job and cannot find one. It rises fast in recessions and falls slowly afterwards.</p>
+  <div class="card">
+    <h3 id="unemp-title">Unemployment rate</h3>
+    <p class="sub" id="unemp-sub"></p>
+    <div class="legend" id="unemp-legend"></div>
+    <div class="plot" id="unemp"></div>
+    <details class="tbl" data-for="unemp"><summary>Show data table</summary></details>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Jobs added or lost each month</h3>
+      <p class="sub" id="change-sub"></p>
+      <div class="legend">
+        <span><i class="key box" style="background:var(--pos)"></i>Gain</span>
+        <span><i class="key box" style="background:var(--neg)"></i>Loss</span>
+        <span><i class="key line" style="background:var(--ink)"></i>3-month average</span>
+        <span><i class="key box" style="background:var(--band);outline:1px solid var(--grid)"></i>Margin of error</span>
+      </div>
+      <div class="plot" id="change"></div>
+      <p class="insight" id="change-insight"></p>
+      <details class="tbl" data-for="change"><summary>Show data table</summary></details>
+    </div>
+    <div class="card">
+      <h3>Unemployment by province</h3>
+      <p class="sub" id="prov-sub"></p>
+      <div class="legend">
+        <span><i class="key dot" style="background:var(--series-1-soft)"></i>A year earlier</span>
+        <span><i class="key dot" style="background:var(--series-1)"></i>Latest month</span>
+      </div>
+      <div class="plot" id="prov"></div>
+      <details class="tbl" data-for="prov"><summary>Show data table</summary></details>
+    </div>
+  </div>
+
+  <h2>Where are the jobs?</h2>
+  <p class="lede">Employment by industry over the last 12 months, and what each industry pays. Most single-industry moves are smaller than the survey can measure reliably, so the grey band matters.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Change in jobs by industry, last 12 months</h3>
+      <p class="sub" id="ind-sub"></p>
+      <div class="legend">
+        <span><i class="key box" style="background:var(--pos)"></i>Gain</span>
+        <span><i class="key box" style="background:var(--neg)"></i>Loss</span>
+        <span><i class="key box" style="background:var(--band);outline:1px solid var(--grid)"></i>Margin of error</span>
+      </div>
+      <div class="plot" id="ind"></div>
+      <p class="insight" id="ind-insight"></p>
+      <details class="tbl" data-for="ind"><summary>Show data table</summary></details>
+    </div>
+    <div class="card">
+      <h3>Average hourly wage by industry</h3>
+      <p class="sub" id="wageind-sub"></p>
+      <div class="plot" id="wageind"></div>
+      <details class="tbl" data-for="wageind"><summary>Show data table</summary></details>
+    </div>
+  </div>
+
+  <h2>Who is working?</h2>
+  <p class="lede">Young people feel a weak job market first. Among people aged 25 to 54, the gap between men's and women's employment has narrowed for decades.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Unemployment rate by age</h3>
+      <p class="sub" id="age-sub"></p>
+      <div class="legend" id="age-legend"></div>
+      <div class="plot" id="age"></div>
+      <details class="tbl" data-for="age"><summary>Show data table</summary></details>
+    </div>
+    <div class="card">
+      <h3>Share of 25 to 54 year olds with a job</h3>
+      <p class="sub" id="gender-sub"></p>
+      <div class="legend" id="gender-legend"></div>
+      <div class="plot" id="gender"></div>
+      <details class="tbl" data-for="gender"><summary>Show data table</summary></details>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Public sector, private sector and self-employment</h3>
+    <p class="sub" id="class-sub"></p>
+    <div class="legend" id="class-legend"></div>
+    <div class="plot" id="class"></div>
+    <p class="insight" id="class-insight"></p>
+    <details class="tbl" data-for="class"><summary>Show data table</summary></details>
+  </div>
+
+  <h2>Pay and time out of work</h2>
+  <p class="lede">Two measures of how the job market feels: how fast pay is rising, and how many of the unemployed have been looking for half a year or more.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Wage growth</h3>
+      <p class="sub" id="wage-sub"></p>
+      <div class="plot" id="wage"></div>
+      <details class="tbl" data-for="wage"><summary>Show data table</summary></details>
+    </div>
+    <div class="card">
+      <h3>Long-term unemployment</h3>
+      <p class="sub" id="lt-sub"></p>
+      <div class="plot" id="lt"></div>
+      <details class="tbl" data-for="lt"><summary>Show data table</summary></details>
+    </div>
+  </div>
+
+  <footer id="footer"></footer>
+</div>
+<div id="tip" role="status"></div>
+
+<script>
+// ------------------------------------------------------------------ helpers
+const $ = s => document.querySelector(s);
+function el(tag, attrs, ...kids){
+  const n = document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(k==="text") n.textContent = v; else if(k==="class") n.className = v; else n.setAttribute(k,v);
+  }
+  kids.flat().forEach(c=>{ if(c!=null) n.append(c); });
+  return n;
+}
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const monthLabel = k => `${MONTHS[+k.slice(5,7)-1]} ${k.slice(0,4)}`;
+const monthLong = k => `${MONTHS_LONG[+k.slice(5,7)-1]} ${k.slice(0,4)}`;
+const f1 = d3.format(".1f"), f2 = d3.format(".2f"), s1 = d3.format("+.1f");
+const pct = v => f1(v)+"%";
+const pts1 = v => `${f1(Math.abs(v))} ${Math.abs(v)===1?"point":"points"}`;
+// Thousands of persons: one decimal when small, whole numbers when large.
+const kfmt = v => (Math.abs(v)>=100 ? d3.format(",.0f")(v) : f1(v))+"k";
+const skfmt = v => (Math.abs(v)>=100 ? d3.format("+,.0f")(v) : s1(v))+"k";
+const dollars = v => "$"+f2(v);
+
+const SHORT_INDUSTRY = {
+  agriculture:"Agriculture",
+  forestry_fishing_mining_quarrying_oil_and_gas:"Forestry, mining, oil & gas",
+  utilities:"Utilities", construction:"Construction", manufacturing:"Manufacturing",
+  wholesale_and_retail_trade:"Wholesale & retail trade",
+  transportation_and_warehousing:"Transportation & warehousing",
+  finance_insurance_real_estate_rental_and_leasing:"Finance & real estate",
+  professional_scientific_and_technical_services:"Professional & technical",
+  business_building_and_other_support_services:"Business support services",
+  educational_services:"Education",
+  health_care_and_social_assistance:"Health care & social assistance",
+  information_culture_and_recreation:"Information, culture & recreation",
+  accommodation_and_food_services:"Accommodation & food",
+  other_services_except_public_administration:"Other services",
+  public_administration:"Public administration",
+};
+
+let D = null;
+const S = { geo:"CA", range:"10y" };
+const RANGES = [["5y","5 years"],["10y","10 years"],["25y","25 years"],["all","Since 1976"]];
+const TABLES = {};            // chart id -> () => {columns, rows}
+
+const geoName = (code=S.geo) => D.geographies.find(g=>g.code===code).name;
+function startIndex(){
+  if(S.range==="all") return 0;
+  return Math.max(0, D.months.length-1-parseInt(S.range)*12);
+}
+// Non-null points of one measure, from the start of the selected period.
+function pts(measure, geo=S.geo, from=startIndex()){
+  const a = D.series[geo][measure], out = [];
+  for(let i=from;i<a.length;i++) if(a[i]!=null) out.push({i, d:D.dates[i], k:D.months[i], v:a[i]});
+  return out;
+}
+function latest(measure, geo=S.geo){
+  const a = D.series[geo][measure];
+  for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return {i, k:D.months[i], v:a[i]};
+  return null;
+}
+const at = (measure, i, geo=S.geo) => D.series[geo][measure][i];
+
+// ------------------------------------------------------------------ tooltip
+const tip = $("#tip");
+function showTip(title, rows, note, cx, cy){
+  tip.replaceChildren(el("div",{class:"tt",text:title}));
+  rows.forEach(r=>{
+    const row = el("div",{class:"tr"});
+    if(r.color){ const k = el("i",{class:"tk"}); k.style.background = `var(${r.color})`; row.append(k); }
+    row.append(el("b",{text:r.value}), el("span",{class:"n",text:r.name}));
+    tip.append(row);
+  });
+  if(note) tip.append(el("div",{class:"tnote",text:note}));
+  tip.style.opacity = 1;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = cx+14, y = cy-h-10;
+  if(x+w > window.innerWidth-8) x = cx-w-14;
+  if(x < 8) x = 8;
+  if(y < 8) y = cy+16;
+  tip.style.left = x+"px"; tip.style.top = y+"px";
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+// ------------------------------------------------------------------ chart scaffolding
+function frame(host, height, m, label){
+  host.replaceChildren();
+  const w = host.clientWidth || 640;
+  const svg = d3.select(host).append("svg").attr("viewBox",`0 0 ${w} ${height}`)
+    .attr("width","100%").attr("height",height).attr("role","img").attr("aria-label",label||"");
+  const g = svg.append("g").attr("transform",`translate(${m.l},${m.t})`);
+  return {svg, g, w, iw:w-m.l-m.r, ih:height-m.t-m.b, m};
+}
+function emptyState(host, text){ host.replaceChildren(el("div",{class:"empty",text})); }
+function yGrid(g, y, iw, ticks, fmt){
+  g.append("g").attr("class","gridlines").call(d3.axisLeft(y).ticks(ticks).tickSize(-iw).tickFormat(""));
+  g.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(ticks).tickSize(0).tickPadding(8).tickFormat(fmt))
+    .call(s=>s.select(".domain").remove());
+}
+function xTime(g, x, ih, iw){
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`)
+    .call(d3.axisBottom(x).ticks(Math.max(2,Math.floor(iw/90))).tickSizeOuter(0));
+}
+function recessionBands(g, x, ih){
+  const [x0,x1] = x.domain();
+  D.recessions.forEach(([a,b])=>{
+    const s = new Date(+a.slice(0,4), +a.slice(5,7)-1, 1), e = new Date(+b.slice(0,4), +b.slice(5,7), 1);
+    if(e<x0 || s>x1) return;
+    const xa = x(s<x0?x0:s), xb = x(e>x1?x1:e);
+    g.append("rect").attr("x",xa).attr("y",0).attr("width",Math.max(1.5,xb-xa)).attr("height",ih).style("fill","var(--band)");
+  });
+}
+function setLegend(id, items){
+  const host = $(id); host.replaceChildren();
+  items.forEach(it=>{
+    const k = el("i",{class:"key "+(it.shape||"line")}); k.style.background = `var(${it.color})`;
+    host.append(el("span",{}, k, it.name));
+  });
+}
+// Rounded at the data end, square at the baseline.
+function barPath(x0, w, yBase, yEnd, r){
+  r = Math.max(0, Math.min(r, w/2, Math.abs(yEnd-yBase)));
+  if(yEnd<=yBase) return `M${x0},${yBase}V${yEnd+r}q0,${-r} ${r},${-r}H${x0+w-r}q${r},0 ${r},${r}V${yBase}Z`;
+  return `M${x0},${yBase}V${yEnd-r}q0,${r} ${r},${r}H${x0+w-r}q${r},0 ${r},${-r}V${yBase}Z`;
+}
+function hbarPath(xBase, xEnd, y0, h, r){
+  r = Math.max(0, Math.min(r, h/2, Math.abs(xEnd-xBase)));
+  if(xEnd>=xBase) return `M${xBase},${y0}H${xEnd-r}q${r},0 ${r},${r}V${y0+h-r}q0,${r} ${-r},${r}H${xBase}Z`;
+  return `M${xBase},${y0}H${xEnd+r}q${-r},0 ${-r},${r}V${y0+h-r}q0,${r} ${r},${r}H${xBase}Z`;
+}
+
+// Shorten a label to a pixel width, measured in the chart's label font.
+const _measure = document.createElement("canvas").getContext("2d");
+function fit(text, maxPx){
+  _measure.font = "12px 'IBM Plex Sans', sans-serif";
+  if(_measure.measureText(text).width<=maxPx) return text;
+  let t = text;
+  while(t.length>1 && _measure.measureText(t+"…").width>maxPx) t = t.slice(0,-1);
+  return t.trimEnd()+"…";
+}
+const hTicks = iw => Math.max(2, Math.min(6, Math.floor(iw/64)));
+
+// ------------------------------------------------------------------ line chart
+// series: [{name, color:"--series-1", data:[{d,k,v}], context?:bool}]
+function lineChart(host, series, o){
+  o = o||{};
+  const live = series.filter(s=>s.data.length>1);
+  if(!live.length){ emptyState(host, "Statistics Canada does not publish this for the selected place and period."); return; }
+  const narrow = (host.clientWidth||640) < 440;
+  const named = live.length>1 && !narrow;
+  const fmt = o.fmt || pct;
+  const {svg,g,iw,ih} = frame(host, o.h||290, {t:12, r:named?(o.labelW||118):50, b:26, l:44}, o.label);
+  const all = live.flatMap(s=>s.data);
+  const x = d3.scaleTime().domain(d3.extent(all,p=>p.d)).range([0,iw]);
+  let lo = d3.min(all,p=>p.v), hi = d3.max(all,p=>p.v);
+  if(o.include!=null){ lo = Math.min(lo,o.include); hi = Math.max(hi,o.include); }
+  const pad = (hi-lo)*0.1 || 1;
+  const y = d3.scaleLinear().domain([lo-pad,hi+pad]).nice(5).range([ih,0]);
+
+  recessionBands(g,x,ih);
+  yGrid(g,y,iw,5,o.tick||(v=>v+"%"));
+  xTime(g,x,ih,iw);
+  if(o.include!=null){
+    g.append("line").attr("x1",0).attr("x2",iw).attr("y1",y(o.include)).attr("y2",y(o.include)).style("stroke","var(--axis)");
+  }
+
+  const line = d3.line().x(p=>x(p.d)).y(p=>y(p.v));
+  // Context lines first so the subject sits on top.
+  [...live].sort((a,b)=>(b.context?1:0)-(a.context?1:0)).forEach(s=>{
+    g.append("path").datum(s.data).attr("fill","none").attr("d",line)
+      .style("stroke",`var(${s.color})`).attr("stroke-width",s.context?1.5:2)
+      .attr("stroke-linejoin","round").attr("stroke-linecap","round");
+  });
+
+  // End markers and direct labels, nudged apart with leader lines if they collide.
+  const ends = live.map(s=>{ const p = s.data[s.data.length-1]; return {s, p, y0:y(p.v), y:y(p.v)}; }).sort((a,b)=>a.y0-b.y0);
+  for(let pass=0; pass<4; pass++){
+    for(let i=1;i<ends.length;i++){
+      const gap = ends[i].y-ends[i-1].y;
+      if(gap<15){ const push=(15-gap)/2; ends[i-1].y-=push; ends[i].y+=push; }
+    }
+  }
+  ends.forEach(e=>{ e.y = Math.max(6, Math.min(ih-2, e.y)); });
+  ends.forEach(e=>{
+    const ex = x(e.p.d);
+    if(Math.abs(e.y-e.y0)>3) g.append("line").attr("x1",ex+5).attr("y1",e.y0).attr("x2",ex+9).attr("y2",e.y).style("stroke",`var(${e.s.color})`);
+    g.append("circle").attr("cx",ex).attr("cy",e.y0).attr("r",4).style("fill",`var(${e.s.color})`).style("stroke","var(--surface)").attr("stroke-width",2);
+    const t = g.append("text").attr("class","lbl num").attr("x",ex+11).attr("y",e.y).attr("dy","0.35em");
+    t.append("tspan").attr("font-weight",600).text(fmt(e.p.v));
+    if(named) t.append("tspan").attr("dx",5).style("fill","var(--ink2)").text(e.s.short||e.s.name);
+  });
+
+  // Crosshair: snaps to the nearest month, one tooltip for every series.
+  const axisPts = live.reduce((a,s)=>s.data.length>a.length?s.data:a, []);
+  const byKey = live.map(s=>new Map(s.data.map(p=>[p.k,p])));
+  const cross = g.append("line").attr("y1",0).attr("y2",ih).style("stroke","var(--ink2)").attr("stroke-width",1).style("display","none");
+  const dots = live.map(s=>g.append("circle").attr("r",4.5).style("fill",`var(${s.color})`).style("stroke","var(--surface)").attr("stroke-width",2).style("display","none"));
+  const bis = d3.bisector(p=>p.d).center;
+  let idx = axisPts.length-1;
+  function show(i, cx, cy){
+    idx = Math.max(0, Math.min(axisPts.length-1, i));
+    const p0 = axisPts[idx];
+    cross.style("display",null).attr("x1",x(p0.d)).attr("x2",x(p0.d));
+    const rows = [];
+    live.forEach((s,j)=>{
+      const p = byKey[j].get(p0.k);
+      if(!p){ dots[j].style("display","none"); return; }
+      dots[j].style("display",null).attr("cx",x(p.d)).attr("cy",y(p.v));
+      rows.push({color:s.color, value:fmt(p.v), name:s.name});
+    });
+    if(cx==null){
+      const r = svg.node().getBoundingClientRect(), sc = r.width/(+svg.attr("viewBox").split(" ")[2]);
+      cx = r.left+(44+x(p0.d))*sc; cy = r.top+(12+y(p0.v))*sc;
+    }
+    showTip(monthLabel(p0.k), rows, null, cx, cy);
+  }
+  function hide(){ cross.style("display","none"); dots.forEach(d=>d.style("display","none")); hideTip(); }
+  g.append("rect").attr("width",iw).attr("height",ih).attr("fill","transparent")
+    .on("pointermove",function(ev){ show(bis(axisPts, x.invert(d3.pointer(ev,this)[0])), ev.clientX, ev.clientY); })
+    .on("pointerleave",hide);
+  svg.attr("tabindex",0)
+    .on("focus",()=>show(axisPts.length-1))
+    .on("blur",hide)
+    .on("keydown",ev=>{
+      if(ev.key==="ArrowLeft"){ show(idx-1); ev.preventDefault(); }
+      else if(ev.key==="ArrowRight"){ show(idx+1); ev.preventDefault(); }
+      else if(ev.key==="Escape") hide();
+    });
+}
+
+// ------------------------------------------------------------------ bars over time
+// data: [{d,k,v,avg,margin,significant}]
+function changeBars(host, data, o){
+  o = o||{};
+  if(!data.length){ emptyState(host,"No data for this selection."); return; }
+  const {svg,g,iw,ih} = frame(host, o.h||290, {t:16,r:14,b:26,l:50}, o.label);
+  const first = data[0].d, lastEnd = d3.timeMonth.offset(data[data.length-1].d,1);
+  const x = d3.scaleTime().domain([first,lastEnd]).range([0,iw]);
+  const slot = iw/data.length;
+  const bw = Math.min(24, slot>=6 ? slot-2 : Math.max(1,slot));
+  // Keep a few extreme months (spring 2020) from flattening everything else.
+  const abs = data.map(p=>Math.abs(p.v)).sort(d3.ascending);
+  const margins = data.map(p=>p.margin||0);
+  let cap = Math.max(d3.median(abs)*6, d3.max(margins)*1.6);
+  const clipped = abs[abs.length-1] > cap;
+  if(!clipped) cap = abs[abs.length-1];
+  const lo = Math.min(-d3.max(margins), d3.min(data,p=>Math.max(-cap,p.v)), 0);
+  const hi = Math.max(d3.max(margins), d3.max(data,p=>Math.min(cap,p.v)), 0);
+  const y = d3.scaleLinear().domain([lo,hi]).nice(5).range([ih,0]);
+  const [dLo,dHi] = y.domain();
+  const clamp = v => Math.max(dLo, Math.min(dHi, v));
+
+  yGrid(g,y,iw,5,v=>d3.format(",")(v)+"k");
+  xTime(g,x,ih,iw);
+
+  // Margin-of-error band around zero.
+  const withMargin = data.filter(p=>p.margin!=null);
+  if(withMargin.length){
+    const steps = withMargin.concat([{d:d3.timeMonth.offset(withMargin[withMargin.length-1].d,1), margin:withMargin[withMargin.length-1].margin}]);
+    g.append("path").datum(steps).style("fill","var(--band)")
+      .attr("d", d3.area().curve(d3.curveStepAfter).x(p=>x(p.d)).y0(p=>y(clamp(-p.margin))).y1(p=>y(clamp(p.margin))));
+  }
+  g.selectAll(".bar").data(data).join("path")
+    .attr("d",p=>barPath(x(p.d)+(slot-bw)/2, bw, y(0), y(clamp(p.v)), bw>=6?4:0))
+    .style("fill",p=>p.v>=0?"var(--pos)":"var(--neg)");
+  // A notch marks bars that run past the axis; the largest gets its value.
+  const over = data.filter(p=>Math.abs(p.v)>Math.max(Math.abs(dLo),Math.abs(dHi)) || p.v>dHi || p.v<dLo);
+  over.forEach(p=>{
+    const yy = p.v>0 ? y(dHi)+5 : y(dLo)-5, x0 = x(p.d)+(slot-bw)/2;
+    g.append("line").attr("x1",x0-1).attr("x2",x0+bw+1).attr("y1",yy).attr("y2",yy).style("stroke","var(--surface)").attr("stroke-width",2);
+  });
+  [d3.greatest(over.filter(p=>p.v>0),p=>p.v), d3.least(over.filter(p=>p.v<0),p=>p.v)].filter(Boolean).forEach(p=>{
+    const right = x(p.d)+slot+4 < iw-110;
+    g.append("text").attr("class","lbl sec num").attr("font-size",11).attr("text-anchor",right?"start":"end")
+      .attr("x",right?x(p.d)+slot+4:x(p.d)-4).attr("y",p.v>0?y(dHi)+11:y(dLo)-5).style("paint-order","stroke").style("stroke","var(--surface)").attr("stroke-width",3).attr("stroke-linejoin","round")
+      .text(`${skfmt(p.v)} in ${monthLabel(p.k)}`);
+  });
+  g.append("line").attr("x1",0).attr("x2",iw).attr("y1",y(0)).attr("y2",y(0)).style("stroke","var(--axis)");
+
+  const avg = data.filter(p=>p.avg!=null);
+  const clipId = "clip-"+host.id;
+  svg.append("defs").append("clipPath").attr("id",clipId).append("rect").attr("width",iw).attr("height",ih);
+  g.append("path").datum(avg).attr("clip-path",`url(#${clipId})`).attr("fill","none").style("stroke","var(--ink)").attr("stroke-width",slot<2?1:(slot<4?1.25:2))
+    .attr("stroke-linejoin","round").attr("d", d3.line().x(p=>x(p.d)+slot/2).y(p=>y(p.avg)));
+
+  const hilite = g.append("rect").attr("y",0).attr("height",ih).attr("width",Math.max(1,slot)).style("fill","var(--band)").style("display","none");
+  g.append("rect").attr("width",iw).attr("height",ih).attr("fill","transparent")
+    .on("pointermove",function(ev){
+      const i = Math.max(0, Math.min(data.length-1, Math.floor(d3.pointer(ev,this)[0]/slot)));
+      const p = data[i];
+      hilite.style("display",null).attr("x",i*slot);
+      const rows = [{color:p.v>=0?"--pos":"--neg", value:skfmt(p.v), name:"change in jobs"}];
+      if(p.avg!=null) rows.push({color:"--ink", value:skfmt(p.avg), name:"3-month average"});
+      const note = p.margin==null ? null : `Margin of error ±${kfmt(p.margin)}. ${p.significant?"This change is larger than that.":"This change is within it."}`;
+      showTip(monthLabel(p.k), rows, note, ev.clientX, ev.clientY);
+    })
+    .on("pointerleave",()=>{ hilite.style("display","none"); hideTip(); });
+}
+
+// ------------------------------------------------------------------ ranked horizontal bars
+// rows: [{key,label,full,v,margin,value,color,tip:[rows],note}]
+function rankedBars(host, rows, o){
+  o = o||{};
+  if(!rows.length){ emptyState(host,"No data for this selection."); return; }
+  // On narrow screens the name sits above its bar so the plot keeps its width.
+  const W = host.clientWidth||640, stacked = W<440, rowH = stacked?46:27, thick = 12;
+  const labelW = stacked ? 12 : Math.min(W*0.44, 196), valueW = o.valueW||64;
+  const barY = stacked ? 27 : (rowH-thick)/2, midY = barY+thick/2;
+  const {g,iw,ih} = frame(host, rows.length*rowH+30, {t:o.ref?18:4, r:valueW, b:24, l:labelW}, o.label);
+  const maxMargin = d3.max(rows,r=>r.margin||0) || 0;
+  const lo = Math.min(0, d3.min(rows,r=>r.v), -maxMargin), hi = Math.max(0, d3.max(rows,r=>r.v), maxMargin, o.ref?o.ref.value:0);
+  const x = d3.scaleLinear().domain([lo,hi]).nice(5).range([0,iw]);
+  const y = d3.scaleBand().domain(rows.map(r=>r.key)).range([0,ih]);
+
+  g.append("g").attr("class","gridlines").call(d3.axisBottom(x).ticks(hTicks(iw)).tickSize(ih).tickFormat(""));
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`)
+    .call(d3.axisBottom(x).ticks(hTicks(iw)).tickSize(0).tickPadding(7).tickFormat(o.tick||(v=>v)))
+    .call(s=>s.select(".domain").remove());
+
+  const row = g.selectAll(".row").data(rows).join("g").attr("class","row")
+    .attr("transform",r=>`translate(0,${y(r.key)})`);
+  row.append("rect").attr("class","rowhit").attr("x",-labelW).attr("width",labelW+iw+valueW).attr("height",rowH);
+  row.filter(r=>r.margin!=null).append("rect").attr("x",r=>x(-r.margin)).attr("width",r=>x(r.margin)-x(-r.margin))
+    .attr("y",midY-10).attr("height",20).attr("rx",3).style("fill","var(--band)");
+  row.append("path").attr("d",r=>hbarPath(x(0), x(r.v), barY, thick, 4)).style("fill",r=>`var(${r.color})`);
+  if(stacked) row.append("text").attr("class","lbl").attr("x",-labelW).attr("y",9).attr("dy","0.35em").text(r=>fit(r.label, labelW+iw+valueW));
+  else row.append("text").attr("class","lbl").attr("x",-10).attr("y",midY).attr("dy","0.35em").attr("text-anchor","end").text(r=>fit(r.label, labelW-12));
+  row.append("text").attr("class","lbl num strong").attr("x",iw+valueW).attr("y",midY).attr("dy","0.35em").attr("text-anchor","end").text(r=>r.value);
+  g.append("line").attr("x1",x(0)).attr("x2",x(0)).attr("y1",0).attr("y2",ih).style("stroke","var(--axis)");
+  if(o.ref){
+    g.append("line").attr("x1",x(o.ref.value)).attr("x2",x(o.ref.value)).attr("y1",-4).attr("y2",ih).style("stroke","var(--ink2)");
+    g.append("text").attr("class","lbl sec").attr("font-size",11).attr("x",x(o.ref.value)).attr("y",-8)
+      .attr("text-anchor",x(o.ref.value)>iw*0.7?"end":"middle").text(o.ref.label);
+  }
+  row.on("pointermove",(ev,r)=>showTip(r.full, r.tip, r.note, ev.clientX, ev.clientY)).on("pointerleave",hideTip);
+}
+
+// ------------------------------------------------------------------ dumbbell
+// rows: [{key,label,a,b,bold}]  a = a year earlier, b = latest
+function dumbbell(host, rows, o){
+  o = o||{};
+  const W = host.clientWidth||640, stacked = W<440, rowH = stacked?42:27;
+  const labelW = stacked ? 12 : Math.min(W*0.4, 190), valueW = 96, midY = stacked ? 29 : rowH/2;
+  const {g,iw,ih} = frame(host, rows.length*rowH+30, {t:4,r:valueW,b:24,l:labelW}, o.label);
+  const vals = rows.flatMap(r=>[r.a,r.b]).filter(v=>v!=null);
+  const x = d3.scaleLinear().domain([Math.floor(d3.min(vals)-0.5), Math.ceil(d3.max(vals)+0.5)]).range([0,iw]);
+  const y = d3.scaleBand().domain(rows.map(r=>r.key)).range([0,ih]);
+  g.append("g").attr("class","gridlines").call(d3.axisBottom(x).ticks(hTicks(iw)).tickSize(ih).tickFormat(""));
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`)
+    .call(d3.axisBottom(x).ticks(hTicks(iw)).tickSize(0).tickPadding(7).tickFormat(v=>v+"%")).call(s=>s.select(".domain").remove());
+  const row = g.selectAll(".row").data(rows).join("g")
+    .attr("class",r=>"row clickable"+(r.key===o.selected?" sel":""))
+    .attr("transform",r=>`translate(0,${y(r.key)})`)
+    .attr("tabindex",0).attr("role","button").attr("aria-label",r=>`Show ${r.full}`);
+  row.append("rect").attr("class","rowhit").attr("x",-labelW).attr("width",labelW+iw+valueW).attr("height",rowH);
+  row.append("line").attr("x1",r=>x(r.a)).attr("x2",r=>x(r.b)).attr("y1",midY).attr("y2",midY)
+    .style("stroke","var(--series-1-soft)").attr("stroke-width",2);
+  row.append("circle").attr("cx",r=>x(r.a)).attr("cy",midY).attr("r",5).style("fill","var(--series-1-soft)").style("stroke","var(--surface)").attr("stroke-width",2);
+  row.append("circle").attr("cx",r=>x(r.b)).attr("cy",midY).attr("r",5.5).style("fill","var(--series-1)").style("stroke","var(--surface)").attr("stroke-width",2);
+  row.append("text").attr("class",r=>"lbl"+(r.bold||r.key===o.selected?" strong":""))
+    .attr("x",stacked?-labelW:-10).attr("y",stacked?9:midY).attr("dy","0.35em").attr("text-anchor",stacked?"start":"end")
+    .text(r=>fit(r.label, stacked?labelW+iw+valueW:labelW-12));
+  const v = row.append("text").attr("class","lbl num").attr("x",iw+valueW).attr("y",midY).attr("dy","0.35em").attr("text-anchor","end");
+  v.append("tspan").attr("font-weight",600).text(r=>pct(r.b));
+  v.append("tspan").attr("dx",6).style("fill","var(--ink2)").text(r=>s1(r.b-r.a));
+  row.on("pointermove",(ev,r)=>showTip(r.full, [
+        {color:"--series-1", value:pct(r.b), name:"latest month"},
+        {color:"--series-1-soft", value:pct(r.a), name:"a year earlier"}],
+        `${r.b===r.a?"Unchanged":(r.b>r.a?"Up ":"Down ")+pts1(r.b-r.a)} over the year. Select to show this place.`, ev.clientX, ev.clientY))
+     .on("pointerleave",hideTip)
+     .on("click",(ev,r)=>o.onSelect(r.key))
+     .on("keydown",(ev,r)=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); o.onSelect(r.key); } });
+}
+
+// ------------------------------------------------------------------ tiles
+function sparkline(values){
+  const w = 64, h = 26, svg = d3.create("svg").attr("width",w).attr("height",h).attr("aria-hidden","true");
+  const x = d3.scaleLinear().domain([0,values.length-1]).range([3,w-5]);
+  const [lo,hi] = d3.extent(values), y = d3.scaleLinear().domain(lo===hi?[lo-1,hi+1]:[lo,hi]).range([h-5,5]);
+  svg.append("path").attr("fill","none").style("stroke","var(--context)").attr("stroke-width",1.5).attr("stroke-linejoin","round")
+    .attr("d",d3.line().x((_,i)=>x(i)).y(v=>y(v))(values));
+  svg.append("circle").attr("cx",x(values.length-1)).attr("cy",y(values[values.length-1])).attr("r",3)
+    .style("fill","var(--series-1)").style("stroke","var(--surface)").attr("stroke-width",1.5);
+  return svg.node();
+}
+function tile(label, valueText, unit, deltaText, tone, sparkMeasure){
+  const val = el("div",{class:"t-val",text:valueText});
+  if(unit) val.append(el("small",{text:unit}));
+  const row = el("div",{class:"t-row"}, val);
+  if(sparkMeasure){
+    const a = D.series[S.geo][sparkMeasure].filter(v=>v!=null).slice(-13);
+    if(a.length>2) row.append(sparkline(a));
+  }
+  return el("div",{class:"tile"}, el("div",{class:"t-label",text:label}), row, el("div",{class:"t-delta "+(tone||""),text:deltaText}));
+}
+// Arrow plus words, so direction never rests on colour alone.
+function delta(v, unit, versus, upIsGood){
+  if(v==null) return {text:"", tone:""};
+  if(v===0) return {text:`No change ${versus}`, tone:""};
+  const tone = upIsGood==null ? "" : ((v>0)===upIsGood ? "good" : "bad");
+  return {text:`${v>0?"▲":"▼"} ${f1(Math.abs(v))}${unit} ${versus}`, tone};
+}
+
+function renderHeadline(){
+  const ur = latest("unemployment_rate"), i = ur.i, prev = monthLabel(D.months[i-1]).split(" ")[0];
+  const prevLong = monthLong(D.months[i-1]).split(" ")[0];
+  const g = m => at(m,i);
+  const chg = g("employment_change_1m"), moe = g("employment_change_1m_margin"), sig = g("is_employment_change_1m_significant");
+  const avg3 = g("employment_change_3m_avg"), d1 = g("unemployment_rate_change_1m"), d12 = g("unemployment_rate_change_12m");
+
+  const t = $("#takeaway"); t.replaceChildren();
+  const b = s => el("b",{text:s});
+  t.append(`In ${geoName()}, the unemployment rate was `, b(pct(ur.v)), ` in ${monthLong(ur.k)}, `,
+    d1===0 ? `unchanged from ${prevLong}` : `${d1>0?"up":"down"} ${pts1(d1)} from ${prevLong}`,
+    d12==null ? "" : (d12===0 ? " and the same as a year earlier" : ` and ${d12>0?"up":"down"} ${pts1(d12)} from a year earlier`), ". ",
+    "Employment ", chg>=0?"rose by ":"fell by ", b(kfmt(Math.abs(chg))),
+    moe==null ? "" : (sig ? `, more than the survey's ±${kfmt(moe)} margin of error` : `, which is within the survey's ±${kfmt(moe)} margin of error`),
+    `; over the last three months it has averaged `, b(skfmt(avg3)), " a month.");
+
+  const dUr = delta(d1," pts",`vs ${prev}`,false);
+  const dEr = delta(g("employment_rate_change_12m")," pts","vs a year earlier",true);
+  const dPr = delta(g("participation_rate_change_12m")," pts","vs a year earlier",null);
+  const w = latest("average_hourly_wage"), wg = at("average_hourly_wage_growth_12m_pct",w.i);
+  const dW = delta(wg,"%","vs a year earlier",true);
+  const lt = latest("long_term_share_pct");
+  const tiles = [
+    tile("Unemployment rate", f1(ur.v), "%", dUr.text, dUr.tone, "unemployment_rate"),
+    tile("Jobs added this month", skfmt(chg), "", moe==null?"":`${sig?"Larger than":"Within"} the ±${kfmt(moe)} margin of error`, "", "employment"),
+    tile("Employment rate", f1(g("employment_rate")), "%", dEr.text, dEr.tone, "employment_rate"),
+    tile("Participation rate", f1(g("participation_rate")), "%", dPr.text, dPr.tone, "participation_rate"),
+    tile("Average hourly wage", dollars(w.v), "", dW.text, dW.tone, "average_hourly_wage"),
+  ];
+  if(lt){
+    const dLt = delta(at("long_term_share_change_12m",lt.i)," pts","vs a year earlier",false);
+    tiles.push(tile("Unemployed 27+ weeks", f1(lt.v), "%", dLt.text, dLt.tone, "long_term_share_pct"));
+  }
+  $("#tiles").replaceChildren(...tiles);
+}
+
+// ------------------------------------------------------------------ charts
+const periodText = () => S.range==="all" ? "since 1976" : `over the last ${parseInt(S.range)} years`;
+function seriesTable(first, cols){
+  // cols: [[header, points, formatter]]; rows keyed by month, newest first.
+  const keys = new Map();
+  cols.forEach(([,p])=>p.forEach(q=>keys.set(q.k,true)));
+  const maps = cols.map(([,p])=>new Map(p.map(q=>[q.k,q.v])));
+  return { columns:[first, ...cols.map(c=>c[0])],
+    rows:[...keys.keys()].sort().reverse().map(k=>[monthLabel(k), ...cols.map((c,j)=>maps[j].has(k)?c[2](maps[j].get(k)):"")]) };
+}
+
+const CHARTS = {
+  unemp(){
+    const mine = pts("unemployment_rate");
+    const series = [{name:geoName(), color:"--series-1", data:mine}];
+    if(S.geo!=="CA") series.push({name:"Canada", color:"--context", data:pts("unemployment_rate","CA"), context:true});
+    $("#unemp-title").textContent = `Unemployment rate, ${geoName()}`;
+    $("#unemp-sub").textContent = `Percent of the labour force, seasonally adjusted, ${periodText()}. Shaded bands are recessions.`;
+    setLegend("#unemp-legend", series.length>1 ? series : []);
+    lineChart($("#unemp"), series, {h:320, label:`Line chart of the unemployment rate in ${geoName()}`});
+    TABLES.unemp = () => seriesTable("Month", series.map(s=>[s.name+" (%)", s.data, f1]));
+  },
+  change(){
+    const from = startIndex()+1, a = D.series[S.geo];
+    const data = [];
+    for(let i=from;i<D.months.length;i++){
+      if(a.employment_change_1m[i]==null) continue;
+      data.push({d:D.dates[i], k:D.months[i], v:a.employment_change_1m[i], avg:a.employment_change_3m_avg[i],
+                 margin:a.employment_change_1m_margin[i], significant:a.is_employment_change_1m_significant[i]});
+    }
+    $("#change-sub").textContent = `Monthly change in employment in ${geoName()}, thousands, seasonally adjusted. Bars that stay inside the grey band are too small to tell apart from zero.`;
+    changeBars($("#change"), data, {label:`Bar chart of monthly employment change in ${geoName()}`});
+    const yr = data.slice(-12), n = yr.filter(p=>p.significant).length;
+    const ins = $("#change-insight"); ins.replaceChildren();
+    if(yr.length===12 && yr.every(p=>p.margin!=null))
+      ins.append("In the last 12 months, the change was larger than the margin of error in ", el("b",{text:`${n} of 12`}), " months.");
+    TABLES.change = () => ({ columns:["Month","Change (k)","3-month average (k)","Margin of error (±k)"],
+      rows:[...data].reverse().map(p=>[monthLabel(p.k), s1(p.v), p.avg==null?"":s1(p.avg), p.margin==null?"":f1(p.margin)]) });
+  },
+  prov(){
+    const i = latest("unemployment_rate","CA").i;
+    const rows = D.geographies.map(g=>({key:g.code, label:g.name, full:g.name, bold:g.code==="CA",
+        a:D.series[g.code].unemployment_rate[i-12], b:D.series[g.code].unemployment_rate[i]}))
+      .sort((p,q)=>q.b-p.b);
+    $("#prov-sub").textContent = `Unemployment rate in ${monthLabel(D.months[i])} against ${monthLabel(D.months[i-12])}, with the change in points. Select a row to show that place everywhere on the page.`;
+    dumbbell($("#prov"), rows, {selected:S.geo, onSelect:setGeo, label:"Unemployment rate by province, latest month against a year earlier"});
+    TABLES.prov = () => ({ columns:["Place", monthLabel(D.months[i-12])+" (%)", monthLabel(D.months[i])+" (%)", "Change (pts)"],
+      rows:rows.map(r=>[r.full, f1(r.a), f1(r.b), s1(r.b-r.a)]) });
+  },
+  ind(){
+    const rows = [...D.industries[S.geo]].filter(r=>r.employment_change_12m!=null).sort((p,q)=>q.employment_change_12m-p.employment_change_12m)
+      .map(r=>({key:r.industry_key, label:SHORT_INDUSTRY[r.industry_key]||r.industry_name, full:r.industry_name,
+        v:r.employment_change_12m, margin:r.employment_change_12m_margin, color:r.employment_change_12m>=0?"--pos":"--neg",
+        value:skfmt(r.employment_change_12m), sig:r.is_employment_change_12m_significant,
+        tip:[{color:r.employment_change_12m>=0?"--pos":"--neg", value:skfmt(r.employment_change_12m), name:`over 12 months (${s1(r.employment_growth_12m_pct)}%)`},
+             {value:kfmt(r.employment), name:`jobs now, ${f1(r.share_of_employment_pct)}% of the total`}],
+        note:r.employment_change_12m_margin==null?null:`Margin of error ±${kfmt(r.employment_change_12m_margin)}. ${r.is_employment_change_12m_significant?"This change is larger than that.":"This change is within it."}`, raw:r}));
+    $("#ind-sub").textContent = `Change in employment in ${geoName()} between ${monthLabel(D.months[D.months.length-13])} and ${monthLabel(D.meta.industry_month)}, thousands, seasonally adjusted.`;
+    rankedBars($("#ind"), rows, {tick:v=>v===0?"0":d3.format("+,")(v)+"k", label:`Change in employment by industry in ${geoName()}`});
+    const n = rows.filter(r=>r.sig).length, ins = $("#ind-insight"); ins.replaceChildren();
+    ins.append(el("b",{text:`${n} of ${rows.length}`}), ` industries moved by more than the survey's margin of error.`);
+    TABLES.ind = () => ({ columns:["Industry","Jobs (k)","Change (k)","Change (%)","Margin of error (±k)"],
+      rows:rows.map(r=>[r.full, f1(r.raw.employment), s1(r.v), s1(r.raw.employment_growth_12m_pct), r.margin==null?"":f1(r.margin)]) });
+  },
+  wageind(){
+    const rows = [...D.industries[S.geo]].filter(r=>r.average_hourly_wage!=null).sort((p,q)=>q.average_hourly_wage-p.average_hourly_wage)
+      .map(r=>({key:r.industry_key, label:SHORT_INDUSTRY[r.industry_key]||r.industry_name, full:r.industry_name,
+        v:r.average_hourly_wage, color:"--series-1", value:dollars(r.average_hourly_wage),
+        tip:[{color:"--series-1", value:dollars(r.average_hourly_wage), name:"average hourly wage"}].concat(
+             r.average_hourly_wage_growth_12m_pct==null?[]:[{value:s1(r.average_hourly_wage_growth_12m_pct)+"%", name:"vs a year earlier"}]), raw:r}));
+    const all = latest("average_hourly_wage");
+    $("#wageind-sub").textContent = `Employees in ${geoName()}, ${monthLabel(D.meta.industry_month)}, current dollars, not seasonally adjusted.`;
+    rankedBars($("#wageind"), rows, {tick:v=>"$"+v, ref:all?{value:all.v, label:`All industries ${dollars(all.v)}`}:null,
+      label:`Average hourly wage by industry in ${geoName()}`});
+    TABLES.wageind = () => ({ columns:["Industry","Average hourly wage ($)","Change over 12 months (%)"],
+      rows:rows.map(r=>[r.full, f2(r.v), r.raw.average_hourly_wage_growth_12m_pct==null?"":s1(r.raw.average_hourly_wage_growth_12m_pct)]) });
+  },
+  age(){
+    const series = [
+      {name:"15 to 24", color:"--series-1", data:pts("unemployment_rate_15_to_24")},
+      {name:"25 to 54", color:"--series-2", data:pts("unemployment_rate_25_to_54")},
+      {name:"55 and over", color:"--series-3", data:pts("unemployment_rate_55_plus")},
+    ];
+    $("#age-sub").textContent = `${geoName()}, percent of each age group's labour force, seasonally adjusted, ${periodText()}.`;
+    setLegend("#age-legend", series);
+    lineChart($("#age"), series, {label:`Unemployment rate by age group in ${geoName()}`, labelW:122});
+    TABLES.age = () => seriesTable("Month", series.map(s=>[s.name+" (%)", s.data, f1]));
+  },
+  gender(){
+    const series = [
+      {name:"Men", color:"--series-1", data:pts("employment_rate_25_to_54_men")},
+      {name:"Women", color:"--series-2", data:pts("employment_rate_25_to_54_women")},
+    ];
+    $("#gender-sub").textContent = `${geoName()}, employment rate for ages 25 to 54, seasonally adjusted, ${periodText()}. Statistics Canada reports these groups as Men+ and Women+.`;
+    setLegend("#gender-legend", series);
+    lineChart($("#gender"), series, {label:`Employment rate of 25 to 54 year olds by gender in ${geoName()}`, labelW:96});
+    TABLES.gender = () => seriesTable("Month", series.map(s=>[s.name+" (%)", s.data, f1]));
+  },
+  class(){
+    const defs = [["Private sector","--series-1","private_sector_employment"],["Public sector","--series-2","public_sector_employment"],["Self-employed","--series-3","self_employment"]];
+    const raw = defs.map(([name,color,m])=>({name,color,data:pts(m)}));
+    const base = raw[0].data[0];
+    const series = raw.map(s=>{ const b0 = s.data[0]; return {...s, levels:s.data, data:s.data.map(p=>({...p, v:p.v/b0.v*100}))}; });
+    $("#class-sub").textContent = `Employment in ${geoName()} by who people work for, indexed so that ${monthLabel(base.k)} = 100, seasonally adjusted.`;
+    setLegend("#class-legend", series);
+    lineChart($("#class"), series, {include:100, tick:v=>v, fmt:f1, labelW:128, label:`Indexed employment by class of worker in ${geoName()}`});
+    const ins = $("#class-insight"); ins.replaceChildren();
+    ins.append(`Since ${monthLabel(base.k)}: `);
+    series.forEach((s,j)=>{ const g = s.data[s.data.length-1].v-100;
+      ins.append(j?", ":"", `${s.name.toLowerCase()} `, el("b",{text:s1(g)+"%"})); });
+    ins.append(".");
+    TABLES.class = () => seriesTable("Month", series.map(s=>[s.name+" (k)", s.levels, f1]));
+  },
+  wage(){
+    const series = [{name:"Average hourly wage", color:"--series-1", data:pts("average_hourly_wage_growth_12m_pct")}];
+    $("#wage-sub").textContent = `Average hourly wage of employees in ${geoName()}, percent change from a year earlier, ${periodText()}. Not adjusted for inflation or seasonality.`;
+    lineChart($("#wage"), series, {include:0, fmt:v=>s1(v)+"%", label:`Year-over-year wage growth in ${geoName()}`});
+    TABLES.wage = () => seriesTable("Month", [["Change from a year earlier (%)", series[0].data, s1]]);
+  },
+  lt(){
+    const series = [{name:"Out of work 27 weeks or more", color:"--series-1", data:pts("long_term_share_pct")}];
+    $("#lt-sub").textContent = `Share of unemployed people in ${geoName()} who have been looking for 27 weeks or more, seasonally adjusted, ${periodText()}. Shaded bands are recessions.`;
+    lineChart($("#lt"), series, {label:`Long-term unemployment share in ${geoName()}`});
+    TABLES.lt = () => seriesTable("Month", [["Share of unemployed (%)", series[0].data, f1]]);
+  },
+};
+
+// ------------------------------------------------------------------ table views
+function fillTable(details){
+  const {columns, rows} = TABLES[details.dataset.for]();
+  const table = el("table",{}, el("thead",{}, el("tr",{}, columns.map(c=>el("th",{text:c,scope:"col"})))),
+    el("tbody",{}, rows.map(r=>el("tr",{}, r.map(c=>el("td",{text:c}))))));
+  details.querySelector(".tblwrap")?.remove();
+  details.append(el("div",{class:"tblwrap"}, table));
+}
+document.querySelectorAll("details.tbl").forEach(d=>d.addEventListener("toggle",()=>{ if(d.open) fillTable(d); }));
+
+// ------------------------------------------------------------------ state
+function render(){
+  renderHeadline();
+  Object.values(CHARTS).forEach(fn=>fn());
+  document.querySelectorAll("details.tbl[open]").forEach(fillTable);
+  $("#geo").value = S.geo;
+  document.querySelectorAll("#range button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.k===S.range));
+  history.replaceState(null, "", `#place=${S.geo}&period=${S.range}`);
+}
+function setGeo(code){ S.geo = code; hideTip(); render(); }
+function readHash(){
+  const p = new URLSearchParams(location.hash.slice(1));
+  if(D.series[p.get("place")]) S.geo = p.get("place");
+  if(RANGES.some(r=>r[0]===p.get("period"))) S.range = p.get("period");
+}
+
+async function load(){
+  try { D = await (await fetch("employment.json?"+Date.now())).json(); }
+  catch(e){ $("#asof").replaceChildren(el("div",{class:"err",text:`Could not load employment.json: ${e}`})); return; }
+  D.dates = D.months.map(k=>new Date(+k.slice(0,4), +k.slice(5,7)-1, 1));
+  readHash();
+
+  const rel = new Date(D.meta.released_at);
+  $("#asof").textContent = `${D.meta.source} · ${monthLong(D.meta.latest_month)} · released ${rel.toLocaleDateString("en-CA",{year:"numeric",month:"long",day:"numeric"})}`;
+  $("#geo").append(...D.geographies.map(g=>el("option",{value:g.code,text:g.name})));
+  $("#geo").addEventListener("change",e=>setGeo(e.target.value));
+  $("#range").append(...RANGES.map(([k,l])=>el("button",{type:"button","data-k":k,text:l})));
+  $("#range").addEventListener("click",e=>{ const b = e.target.closest("button"); if(b){ S.range = b.dataset.k; render(); } });
+
+  const f = $("#footer");
+  const src = el("p",{}, "Adapted from Statistics Canada, Labour Force Survey, tables ");
+  D.meta.tables.forEach((t,i)=>{
+    src.append(i?", ":"", el("a",{href:`https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=${t.id.replace(/-/g,"")}01`, title:t.title, text:t.id}));
+  });
+  src.append(". This does not constitute an endorsement by Statistics Canada of this product.");
+  f.append(src,
+    el("p",{text:"Figures are seasonally adjusted unless a chart says otherwise. Margins of error are 95% confidence intervals from Statistics Canada's published standard errors. Recession dates approximate those of the C.D. Howe Institute Business Cycle Council."}),
+    el("p",{text:`Page data built ${new Date(D.meta.generated).toLocaleString("en-CA")}.`}));
+
+  render();
+  let t; window.addEventListener("resize",()=>{ clearTimeout(t); t = setTimeout(()=>Object.values(CHARTS).forEach(fn=>fn()),150); });
+}
+load();
+</script>
+</body>
+</html>

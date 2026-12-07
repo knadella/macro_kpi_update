@@ -1,0 +1,54 @@
+version: 2
+
+# Report models are shaped for the employment page (dashboard/employment.html).
+# Anything the page shows is computed here, not in the browser, so it is tested
+# with the rest of the project.
+
+models:
+  - name: rpt_employment__headline
+    description: >
+      Headline series per geography and month: unemployment, employment and its
+      monthly change with the margin of error, participation, long-term
+      unemployment and wages.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [geography_code, ref_month]
+    columns:
+      - name: geography_code
+        data_tests: [not_null]
+      - name: unemployment_rate
+        data_tests: [not_null]
+      - name: employment_change_1m_margin
+        description: "95% margin of error on the monthly employment change, thousands. Null before StatCan began publishing it."
+      - name: is_employment_change_1m_significant
+        description: "True when the monthly change is larger than its margin of error."
+      - name: average_hourly_wage_growth_12m_pct
+        description: "Year-over-year, unadjusted, current dollars. Available from 1998."
+
+  - name: rpt_employment__demographics
+    description: "Unemployment rate by age group and core-age (25 to 54) employment rate by gender, per geography and month."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [geography_code, ref_month]
+
+  - name: rpt_employment__class_of_worker
+    description: "Public sector, private sector and self-employment levels per geography and month."
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [geography_code, ref_month]
+
+  - name: rpt_employment__industry_latest
+    description: >
+      Latest month by industry and geography: employment, change over 12 months
+      with its margin of error, and average hourly wage. Only industries that
+      add up to the total are included.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [geography_code, industry_key]
+    columns:
+      - name: employment
+        data_tests: [not_null]
