@@ -1,0 +1,38 @@
+# Whole StatCan tables landed as Parquet for the dbt project (analytics/).
+#
+# Unlike config/dashboard_series.yaml, which picks individual vectors, each
+# entry here is a full table with every dimension, so the models can slice by
+# geography, industry, age and gender without another config change.
+#
+# `name` becomes the folder under data/raw/statcan/ and the dbt source table.
+# Check a table is still active before adding it: StatCan retires tables and
+# republishes them under a new number with a near-identical title.
+
+statcan_wds: "https://www150.statcan.gc.ca/t1/wds/rest"
+
+tables:
+  # --- Employment: Labour Force Survey ---------------------------------------
+  - pid: 14100287
+    name: lfs_characteristics
+    theme: employment
+    title: "Labour force characteristics, monthly, seasonally adjusted and trend-cycle"
+  - pid: 14100355
+    name: lfs_employment_by_industry
+    theme: employment
+    title: "Employment by industry, monthly, seasonally adjusted and unadjusted, and trend-cycle"
+  - pid: 14100288
+    name: lfs_employment_by_class
+    theme: employment
+    title: "Employment by class of worker, monthly, seasonally adjusted and unadjusted"
+  - pid: 14100063
+    name: lfs_wages_by_industry
+    theme: employment
+    title: "Employee wages by industry, monthly, unadjusted for seasonality"
+  - pid: 14100342
+    name: lfs_unemployment_duration
+    theme: employment
+    title: "Duration of unemployment, monthly, seasonally adjusted"
+  - pid: 14100289
+    name: lfs_hours_by_industry
+    theme: employment
+    title: "Actual hours worked at main job by industry, monthly, seasonally adjusted"

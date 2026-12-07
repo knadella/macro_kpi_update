@@ -42,14 +42,18 @@ data_outputs/*
 !data_outputs/.gitkeep
 *.csv
 !data_outputs/inflation_data.csv
+!analytics/seeds/*.csv
 *.json
 !dashboard/data.json
+!dashboard/employment.json
 *.parquet
 *.xlsx
 *.xls
 *.db
 *.sqlite
 *.sqlite3
+*.duckdb
+*.duckdb.wal
 
 # Logs
 *.log
@@ -82,3 +86,9 @@ config/secrets.yaml
 config/credentials.json
 
 
+
+# dbt (analytics/)
+analytics/target/
+analytics/dbt_packages/
+analytics/logs/
+analytics/.user.yml

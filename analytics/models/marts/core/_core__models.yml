@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: dim_geography
+    description: "Canada and the ten provinces."
+    columns:
+      - name: geography_code
+        description: "Postal abbreviation; CA for Canada."
+        data_tests: [unique, not_null]
+
+  - name: dim_month
+    description: "One row per month since January 1976, with recession flags for chart shading."
+    columns:
+      - name: ref_month
+        description: "First day of the reference month."
+        data_tests: [unique, not_null]
+
+  - name: dim_industry
+    description: >
+      Industries as the Labour Force Survey groups them. Rows at industry_level
+      'Industry' add up to the total, so use that level for parts-of-a-whole
+      charts; 'Sub-industry' rows split wholesale and retail trade further.
+    columns:
+      - name: industry_key
+        data_tests: [unique, not_null]
+      - name: industry_level
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Total, Sector, Industry, Sub-industry]

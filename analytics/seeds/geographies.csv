@@ -1,0 +1,12 @@
+geography_name,geography_code,sgc_code,geography_level,region,sort_order
+Canada,CA,11124,Country,Canada,0
+Newfoundland and Labrador,NL,10,Province,Atlantic,1
+Prince Edward Island,PE,11,Province,Atlantic,2
+Nova Scotia,NS,12,Province,Atlantic,3
+New Brunswick,NB,13,Province,Atlantic,4
+Quebec,QC,24,Province,Quebec,5
+Ontario,ON,35,Province,Ontario,6
+Manitoba,MB,46,Province,Prairies,7
+Saskatchewan,SK,47,Province,Prairies,8
+Alberta,AB,48,Province,Prairies,9
+British Columbia,BC,59,Province,British Columbia,10

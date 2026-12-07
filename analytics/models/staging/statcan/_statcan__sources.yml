@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: statcan
+    description: >
+      Whole Statistics Canada tables landed as Parquet by
+      pipelines/ingest_statcan_tables.py. Every column is text; typing happens
+      in staging. Each file holds one release of one table.
+    meta:
+      external_location: "{{ var('raw_path') }}/{name}/current.parquet"
+    tables:
+      - name: lfs_characteristics
+        description: "14-10-0287. Labour force characteristics, monthly, seasonally adjusted and trend-cycle."
+      - name: lfs_employment_by_industry
+        description: "14-10-0355. Employment by industry, monthly, seasonally adjusted, unadjusted and trend-cycle."
+      - name: lfs_employment_by_class
+        description: "14-10-0288. Employment by class of worker, monthly, seasonally adjusted and unadjusted."
+      - name: lfs_wages_by_industry
+        description: "14-10-0063. Employee wages by industry, monthly, unadjusted for seasonality."
+      - name: lfs_unemployment_duration
+        description: "14-10-0342. Duration of unemployment, monthly, seasonally adjusted and unadjusted."
+      - name: lfs_hours_by_industry
+        description: "14-10-0289. Actual hours worked at main job by industry, monthly, seasonally adjusted."
+      - name: members
+        description: "Dimensions and members of every landed table, from getCubeMetadata."
+        meta:
+          external_location: "read_parquet('{{ var('raw_path') }}/*/members.parquet')"

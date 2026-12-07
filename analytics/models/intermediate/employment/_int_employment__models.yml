@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_lfs__characteristics_long
+    description: >
+      Labour force characteristics in long form: one row per month, geography,
+      characteristic, gender, age group and adjustment, with standard errors
+      as columns. Suppressed and unavailable cells are removed.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [ref_month, geography, characteristic, gender, age_group, seasonal_adjustment]
+
+  - name: int_lfs__unemployment_duration_long
+    description: >
+      Unemployment by duration in long form: one row per month, geography,
+      duration band, age group, gender and adjustment.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [ref_month, geography, duration, age_group, gender, seasonal_adjustment]
