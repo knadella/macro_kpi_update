@@ -1,0 +1,126 @@
+version: 2
+
+models:
+  - name: stg_statcan__lfs_characteristics
+    description: "14-10-0287, typed and renamed. One row per series, statistic and month."
+    columns:
+      - name: ref_month
+        data_tests: [not_null]
+      - name: value
+        description: "Null where StatCan suppressed the cell (status x) or it is not available (status ..)."
+      - name: statistic
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Estimate
+                  - Standard error of estimate
+                  - Standard error of month-to-month change
+                  - Standard error of year-over-year change
+      - name: seasonal_adjustment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Seasonally adjusted, Unadjusted, Trend-cycle]
+      - name: gender
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [All genders, Men+, Women+]
+      - name: characteristic
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Population
+                  - Labour force
+                  - Employment
+                  - Full-time employment
+                  - Part-time employment
+                  - Unemployment
+                  - Unemployment rate
+                  - Participation rate
+                  - Employment rate
+
+  - name: stg_statcan__lfs_employment_by_industry
+    description: "14-10-0355, typed and renamed. Industry names have their NAICS code suffix split out."
+    columns:
+      - name: ref_month
+        data_tests: [not_null]
+      - name: industry
+        data_tests: [not_null]
+
+  - name: stg_statcan__lfs_employment_by_class
+    description: "14-10-0288, typed and renamed."
+    columns:
+      - name: ref_month
+        data_tests: [not_null]
+      - name: class_of_worker
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - All classes
+                  - Employees
+                  - Public sector employees
+                  - Private sector employees
+                  - Self-employed
+
+  - name: stg_statcan__lfs_wages_by_industry
+    description: "14-10-0063, typed and renamed. Unadjusted only, so use it for year-over-year comparisons."
+    columns:
+      - name: ref_month
+        data_tests: [not_null]
+      - name: wage_measure
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Total employees, all wages
+                  - Average hourly wage rate
+                  - Average weekly wage rate
+                  - Median hourly wage rate
+                  - Median weekly wage rate
+      - name: type_of_work
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [All employees, Full-time, Part-time]
+
+  - name: stg_statcan__lfs_unemployment_duration
+    description: "14-10-0342, typed and renamed."
+    columns:
+      - name: ref_month
+        data_tests: [not_null]
+      - name: duration
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Total unemployed, all weeks
+                  - Less than 27 weeks
+                  - 1 to 4 weeks
+                  - 5 to 13 weeks
+                  - 14 to 26 weeks
+                  - 27 weeks or more
+                  - 52 weeks or more
+                  - Duration unknown
+                  - Percentage unemployed less than 27 weeks
+                  - Percentage unemployed 27 weeks or more
+                  - Average weeks unemployed, no top-code
+
+  - name: stg_statcan__lfs_hours_by_industry
+    description: "14-10-0289, typed and renamed. Canada only, seasonally adjusted only."
+    columns:
+      - name: ref_month
+        data_tests: [not_null]
+      - name: industry
+        data_tests: [not_null]
+
+  - name: stg_statcan__members
+    description: "Dimension members of every landed table, with parent links for hierarchies such as industry."
+    columns:
+      - name: product_id
+        data_tests: [not_null]
+      - name: member_id
+        data_tests: [not_null]

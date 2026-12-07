@@ -1,0 +1,52 @@
+name: macro_kpi
+version: "1.0.0"
+config-version: 2
+profile: macro_kpi
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Where pipelines/ingest_statcan_tables.py lands Parquet, relative to analytics/.
+  # dbt must be run from analytics/ for this (and the DuckDB path) to resolve.
+  raw_path: "../data/raw/statcan"
+
+models:
+  macro_kpi:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts
+    reports:
+      +materialized: table
+      +schema: reports
+    site:
+      # Written straight to Parquet under dashboard/data/, where DuckDB-WASM
+      # in the browser loads them. One file per cube the page can slice.
+      +materialized: external
+      +format: parquet
+      +options:
+        compression: zstd
+        compression_level: 19
+      +schema: site
+
+seeds:
+  macro_kpi:
+    +schema: seeds
+    geographies:
+      +column_types:
+        sgc_code: varchar
+    recessions:
+      +column_types:
+        recession_start: date
+        recession_end: date
+        label: varchar

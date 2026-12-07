@@ -1,0 +1,26 @@
+version: 2
+
+seeds:
+  - name: geographies
+    description: >
+      Canada and the ten provinces as they appear in Labour Force Survey tables,
+      with postal abbreviations and Standard Geographical Classification codes.
+    columns:
+      - name: geography_name
+        data_tests: [unique, not_null]
+      - name: geography_code
+        data_tests: [unique, not_null]
+
+  - name: recessions
+    description: >
+      Canadian recessions by month, approximately per the C.D. Howe Institute
+      Business Cycle Council. Used for chart shading only.
+    columns:
+      - name: recession_start
+        data_tests: [unique, not_null]
+
+  - name: industry_labels
+    description: "Short display names for industries, for chart labels where the full StatCan name will not fit."
+    columns:
+      - name: industry_key
+        data_tests: [unique, not_null]

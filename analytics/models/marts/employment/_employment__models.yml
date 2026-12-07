@@ -1,0 +1,180 @@
+version: 2
+
+# Conventions shared by every fact here:
+#   - ref_month is the first day of the reference month.
+#   - Counts are thousands of persons unless stated; rates and shares are percent.
+#   - *_change_* columns are differences (thousands, or percentage points for
+#     rates); *_growth_*_pct columns are percent changes.
+#   - seasonal_adjustment is part of the grain. Always filter on it. One-month
+#     changes are null on Unadjusted rows by design.
+#   - *_se columns are StatCan's published standard errors, where available.
+
+models:
+  - name: fct_labour_force_monthly
+    description: >
+      Headline labour market measures from the Labour Force Survey (14-10-0287):
+      population, labour force, employment (full- and part-time), unemployment
+      and the three rates, with monthly and yearly changes.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [ref_month, geography_code, gender, age_group, seasonal_adjustment]
+    columns:
+      - name: ref_month
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_month')
+                field: ref_month
+      - name: geography_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: geography_code
+      - name: seasonal_adjustment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Seasonally adjusted, Unadjusted, Trend-cycle]
+      - name: age_group
+        description: "'15 years and over' is the total; the other groups overlap, so do not sum them."
+      - name: employment_change_1m
+        description: "Net jobs added or lost in the month, thousands. Compare against employment_change_1m_se before reading much into it."
+      - name: employment_change_3m_avg
+        description: "Average monthly change in employment over the last three months, thousands."
+      - name: unemployment_rate_change_12m
+        description: "Change in the unemployment rate from a year earlier, percentage points."
+
+  - name: fct_employment_by_industry_monthly
+    description: >
+      Employment by industry (14-10-0355) for Canada and the provinces, with
+      each industry's share of total employment.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [ref_month, geography_code, industry_key, seasonal_adjustment]
+    columns:
+      - name: geography_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: geography_code
+      - name: industry_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_industry')
+                field: industry_key
+      - name: seasonal_adjustment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Seasonally adjusted, Unadjusted, Trend-cycle]
+
+  - name: fct_employment_by_class_monthly
+    description: >
+      Employment by class of worker (14-10-0288): public sector employees,
+      private sector employees and the self-employed.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [ref_month, geography_code, class_of_worker, gender, seasonal_adjustment]
+    columns:
+      - name: geography_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: geography_code
+      - name: class_of_worker
+        description: "'All classes' = Employees + Self-employed; Employees = Public + Private sector employees."
+      - name: seasonal_adjustment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Seasonally adjusted, Unadjusted]
+
+  - name: fct_wages_by_industry_monthly
+    description: >
+      Employee wages (14-10-0063) by industry, type of work, gender and age
+      group. Published unadjusted only, so growth is year-over-year. Wages are
+      current dollars, not adjusted for inflation.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [ref_month, geography_code, industry_key, type_of_work, gender, age_group]
+    columns:
+      - name: geography_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: geography_code
+      - name: industry_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_industry')
+                field: industry_key
+      - name: seasonal_adjustment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Unadjusted]
+
+  - name: fct_unemployment_duration_monthly
+    description: >
+      Unemployment by duration of job search (14-10-0342), including the
+      long-term share (27 weeks or more) and average weeks unemployed.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [ref_month, geography_code, age_group, gender, seasonal_adjustment]
+    columns:
+      - name: geography_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: geography_code
+      - name: long_term_share_pct
+        description: "Share of the unemployed who have been looking for 27 weeks or more."
+      - name: seasonal_adjustment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Seasonally adjusted, Unadjusted]
+
+  - name: fct_hours_worked_by_industry_monthly
+    description: >
+      Actual hours worked at the main job by industry (14-10-0289). Canada
+      only, seasonally adjusted. Thousands of hours per week.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [ref_month, geography_code, industry_key, seasonal_adjustment]
+    columns:
+      - name: geography_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: geography_code
+      - name: industry_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_industry')
+                field: industry_key

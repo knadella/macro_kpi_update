@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Canada's Job Market · Canadian Macro Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+  /* Colour roles. Series, gain/loss and status values are a validated palette
+     (light and dark steps selected separately), checked for colour-blind
+     separation and contrast against these surfaces; re-check before changing
+     any of them (see the README). */
+  :root {
+    color-scheme: light;
+    --plane:#FFF8F0; --surface:#ffffff; --ink:#191919; --ink2:#666666;
+    --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,.10);
+    --series-1:#257de0; --series-2:#f47230; --series-3:#00b894;
+    --series-1-soft:#84b9f3;
+    --pos:#257de0; --neg:#ec4647;
+    --context:#8a8a8a; --band:rgba(25,25,25,.07); --rowsel:rgba(37,125,224,.09);
+    --good:#006c10; --bad:#b92d2e;
+    --tip-bg:#191919; --tip-ink:#efefef; --tip-ink2:#b5b5b5;
+    --serif:'Libre Baskerville',Georgia,serif;
+    --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+    --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+      --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10);
+      --series-1:#338ced; --series-2:#e76624; --series-3:#00a888;
+      --series-1-soft:#1757ac;
+      --pos:#338ced; --neg:#eb6263;
+      --context:#7d7d7d; --band:rgba(255,255,255,.08); --rowsel:rgba(51,140,237,.16);
+      --good:#53c556; --bad:#eb6263;
+      --tip-bg:#efefef; --tip-ink:#191919; --tip-ink2:#555555;
+    }
+  }
+
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--plane); color:var(--ink); font-family:var(--sans);
+    font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .container { max-width:1340px; margin:0 auto; padding:2rem 1.25rem 3rem; }
+  @media(min-width:1040px){ .container{ padding:2.5rem 3rem 4rem; } }
+  a { color:var(--series-1); }
+  button { font-family:inherit; }
+  :focus-visible { outline:2px solid var(--series-1); outline-offset:2px; }
+
+  .eyebrow { text-transform:uppercase; font-weight:600; font-size:.72rem; letter-spacing:.12em; color:var(--ink2); }
+  .eyebrow a { color:inherit; text-decoration:none; }
+  .eyebrow a:hover { text-decoration:underline; }
+  h1 { font-family:var(--serif); font-weight:700; font-size:clamp(1.8rem,4vw,2.6rem); line-height:1.2;
+    letter-spacing:-.02em; margin:.35rem 0 .3rem; }
+  .asof { color:var(--ink2); font-size:.9rem; }
+  h2 { font-family:var(--serif); font-size:1.15rem; letter-spacing:-.01em; margin:1.3rem 0 .2rem; }
+  .lede { color:var(--ink2); margin:0; max-width:60rem; font-size:.86rem; }
+
+  /* Tiles double as shortcuts to a measure */
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(138px,1fr)); gap:.6rem; margin:1.25rem 0 0; }
+  .tile { text-align:left; background:var(--surface); border:1px solid var(--border); border-radius:8px;
+    padding:.7rem .85rem; cursor:pointer; color:inherit; transition:border-color .15s, box-shadow .15s; }
+  .tile:hover { border-color:var(--series-1); }
+  .tile[aria-pressed="true"] { border-color:var(--series-1); box-shadow:inset 0 0 0 1px var(--series-1); }
+  .tile .t-label { font-size:.78rem; color:var(--ink2); display:block; }
+  .tile .t-row { display:flex; align-items:flex-end; justify-content:space-between; gap:.5rem; }
+  .tile .t-val { font-weight:600; font-size:1.45rem; line-height:1.2; }
+  .tile .t-delta { font-size:.76rem; color:var(--ink2); display:block; margin-top:.15rem; }
+  .tile .t-delta.good, .delta.good { color:var(--good); } .tile .t-delta.bad, .delta.bad { color:var(--bad); }
+  @media(max-width:560px){
+    .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+    .tile { padding:.55rem .65rem; }
+    .tile .t-val { font-size:1.2rem; }
+    .tile svg { display:none; }
+  }
+
+  /* The sentence is the control panel: every underlined word is a choice */
+  .ask { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:1.1rem 1.25rem 1rem; margin-top:.9rem; }
+  .sentence { font-size:1.12rem; line-height:1.9; margin:0; }
+  select.inl { font:inherit; font-weight:600; color:var(--ink); background-color:transparent; border:0;
+    border-bottom:2px solid var(--series-1); border-radius:0; padding:0 1.05em 0 .1em; margin:0 .1em; cursor:pointer;
+    appearance:none; -webkit-appearance:none; max-width:100%; text-overflow:ellipsis;
+    background-image:linear-gradient(45deg,transparent 50%,var(--series-1) 50%),linear-gradient(135deg,var(--series-1) 50%,transparent 50%);
+    background-position:calc(100% - .5em) 55%,calc(100% - .2em) 55%; background-size:.3em .3em; background-repeat:no-repeat; }
+  select.inl:hover { background-color:var(--rowsel); }
+  .readout { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .7rem; margin-top:.35rem; }
+  .readout .big { font-size:clamp(2.4rem,6vw,3.4rem); font-weight:600; line-height:1.1; }
+  .readout .when { font-size:1.12rem; }
+  .readout .delta { font-size:1.12rem; font-weight:600; }
+  .readout .rest { font-size:1.12rem; }
+  .readout .moe { flex-basis:100%; color:var(--ink2); font-size:.9rem; }
+  .reset { font:500 .82rem var(--sans); color:var(--series-1); background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; }
+
+  /* Chart on the left stays put while the breakdowns scroll on the right, so
+     hovering a row always shows its history. */
+  .stage { display:grid; grid-template-columns:minmax(0,1fr); gap:0 1rem; }
+  @media(min-width:760px){
+    .stage { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:start; }
+    .stage .left { position:sticky; top:.5rem; }
+  }
+  @media(min-width:1040px){ .stage { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); } }
+  /* Short screens: let the sentence scroll away and keep only the chart pinned. */
+  @media(min-width:760px) and (max-height:820px){
+    .stage .left { position:static; }
+    .stage .left .card { position:sticky; top:.5rem; }
+  }
+
+  /* Suggested next clicks */
+  .prompts { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.5rem; margin-top:.5rem; }
+  .prompt { text-align:left; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:.65rem .8rem;
+    cursor:pointer; color:inherit; font-size:.88rem; line-height:1.4; transition:border-color .15s, transform .15s; }
+  .prompt:hover { border-color:var(--series-1); transform:translateY(-1px); }
+  .prompt b { font-weight:600; }
+  .prompt .go { display:block; color:var(--series-1); font-weight:500; font-size:.8rem; margin-top:.2rem; }
+
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:1.1rem 1.25rem 1rem; margin-top:.9rem; min-width:0; }
+  .card h3 { font-size:1.05rem; font-weight:600; margin:0; }
+  .card .sub { color:var(--ink2); font-size:.84rem; margin:.15rem 0 .6rem; }
+  .spine-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:.5rem 1rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
+  .chip { font:500 .78rem var(--sans); color:var(--ink2); background:none; border:1px solid var(--axis); border-radius:100px;
+    padding:.2rem .6rem; cursor:pointer; white-space:nowrap; }
+  .chip:hover { color:var(--ink); border-color:var(--ink2); }
+  .chip.play { color:var(--surface); background:var(--ink); border-color:var(--ink); min-width:4.6rem; }
+  .legend { display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.84rem; margin:.2rem 0 .3rem; min-height:1.5rem; align-items:center; }
+  .legend span.it { display:inline-flex; align-items:center; gap:.4rem; }
+  .legend b { font-weight:600; font-variant-numeric:tabular-nums; }
+  .legend .n { color:var(--ink2); }
+  .key { display:inline-block; flex:none; width:16px; height:2px; border-radius:1px; }
+  .legend button.x { font:inherit; color:var(--ink2); background:none; border:0; padding:0 .2rem; cursor:pointer; }
+  .hint { color:var(--ink2); font-size:.8rem; margin:.3rem 0 0; }
+
+  svg { display:block; max-width:100%; }
+  #spine svg { touch-action:pan-y; cursor:ew-resize; }
+  .axis text { fill:var(--ink2); font-family:var(--sans); font-size:11px; font-variant-numeric:tabular-nums; }
+  .axis path, .axis line { stroke:var(--axis); }
+  .gridlines line { stroke:var(--grid); }
+  .gridlines path { display:none; }
+  .lbl { font-family:var(--sans); font-size:12px; fill:var(--ink); }
+  .lbl.sec { fill:var(--ink2); }
+  .lbl.num { font-variant-numeric:tabular-nums; }
+  .lbl.strong { font-weight:600; }
+  .brush .selection { fill:var(--series-1); fill-opacity:.14; stroke:var(--series-1); }
+  .brush .handle { fill:var(--series-1); }
+
+  /* Breakdown panels: every row is a way further in */
+  .facets { display:grid; grid-template-columns:minmax(0,1fr); gap:.9rem; margin-top:.7rem; }
+  .facet { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:1rem 1.1rem .8rem; min-width:0; }
+  .facet h3 { font-size:1rem; font-weight:600; margin:0; }
+  .facet .sub { color:var(--ink2); font-size:.8rem; margin:.1rem 0 .5rem; }
+  .row { cursor:pointer; }
+  .row .hit { fill:transparent; }
+  .row:hover .hit, .row:focus .hit { fill:var(--rowsel); }
+  .row.sel .hit { fill:var(--rowsel); }
+  .row.sel .name { font-weight:600; }
+  .row .pin { opacity:.35; cursor:pointer; }
+  .row:hover .pin, .row:focus .pin, .row .pin.on { opacity:1; }
+  .row .pin circle { fill:var(--surface); stroke:var(--ink2); }
+  .row .pin.on circle { fill:var(--ink); stroke:var(--ink); }
+  .row .pin text { fill:var(--ink2); font-size:12px; font-weight:600; text-anchor:middle; pointer-events:none; }
+  .row .pin.on text { fill:var(--surface); }
+  .empty { color:var(--ink2); font-size:.9rem; padding:2rem 0; text-align:center; }
+
+  details.more { margin-top:.7rem; font-size:.8rem; }
+  details.more summary { cursor:pointer; color:var(--ink2); width:fit-content; }
+  .tblwrap { max-height:260px; overflow:auto; margin-top:.5rem; border:1px solid var(--border); border-radius:6px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { padding:.3rem .6rem; text-align:right; border-bottom:1px solid var(--grid); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { position:sticky; top:0; background:var(--surface); font-weight:600; color:var(--ink2); }
+  .engine { color:var(--ink2); font-size:.8rem; margin-top:.9rem; }
+  .engine summary { cursor:pointer; width:fit-content; }
+  .engine pre { font-family:var(--mono); font-size:.74rem; line-height:1.5; background:var(--surface); border:1px solid var(--border);
+    border-radius:6px; padding:.7rem .8rem; overflow:auto; margin:.5rem 0 0; color:var(--ink); }
+  .engine .qms { color:var(--ink2); }
+
+  #tip { position:fixed; pointer-events:none; z-index:20; background:var(--tip-bg); color:var(--tip-ink);
+    font-size:.8rem; line-height:1.45; padding:.5rem .7rem; border-radius:6px; opacity:0; transition:opacity .1s;
+    box-shadow:0 4px 16px rgba(0,0,0,.25); max-width:280px; }
+  #tip .tt { color:var(--tip-ink2); margin-bottom:.15rem; }
+  #tip .tr { display:flex; align-items:center; gap:.45rem; white-space:nowrap; }
+  #tip .tr b { font-weight:600; font-variant-numeric:tabular-nums; }
+  #tip .tr span.n { color:var(--tip-ink2); }
+  #tip .tk { width:12px; height:2px; border-radius:1px; flex:none; }
+
+  .status { color:var(--ink2); font-size:.95rem; padding:1.5rem 0; }
+  .busy main { opacity:.6; transition:opacity .15s; }
+  footer { color:var(--ink2); font-size:.78rem; margin-top:2.5rem; line-height:1.6; border-top:1px solid var(--border); padding-top:1rem; }
+  footer p { margin:.4rem 0; }
+  .err { background:var(--surface); border:1px solid var(--bad); border-radius:8px; padding:1rem; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="eyebrow"><a href="./">Canadian Macro Monitor</a> · Employment</div>
+    <h1>Canada's job market</h1>
+    <div class="asof" id="asof">Statistics Canada, Labour Force Survey</div>
+  </header>
+
+  <div class="status" id="status" role="status">Starting the database in your browser…</div>
+
+  <main id="app" hidden>
+    <div class="tiles" id="tiles" aria-label="Headline numbers. Choose one to explore it."></div>
+
+    <div class="stage">
+      <div class="left">
+        <section class="ask" aria-label="What you are looking at">
+          <p class="sentence" id="sentence"></p>
+          <div class="readout" id="readout"></div>
+        </section>
+
+        <section class="card">
+          <div class="spine-head">
+            <div>
+              <h3 id="spine-title"></h3>
+              <p class="sub" id="spine-sub"></p>
+            </div>
+            <div class="chips" id="jumps" role="group" aria-label="Jump to a period"></div>
+          </div>
+          <div class="legend" id="legend"></div>
+          <div id="spine"></div>
+          <div id="context"></div>
+          <p class="hint" id="spine-hint">Drag across the chart to travel through time. Drag the strip underneath to zoom in on any stretch.</p>
+          <details class="more" id="spine-table"><summary>Show data table</summary></details>
+        </section>
+      </div>
+
+      <div class="right">
+        <h2 id="prompts-title">Worth a look</h2>
+        <div class="prompts" id="prompts" aria-labelledby="prompts-title"></div>
+        <h2 id="facets-title">Break it down</h2>
+        <p class="lede" id="facets-lede"></p>
+        <div class="facets" id="facets"></div>
+      </div>
+    </div>
+
+    <details class="engine" id="engine"><summary id="engine-sum"></summary><div id="engine-body"></div></details>
+  </main>
+
+  <footer id="footer"></footer>
+</div>
+<div id="tip" role="status"></div>
+
+<script type="module">
+import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0/+esm";
+
+// ================================================================== basics
+const $ = s => document.querySelector(s);
+function el(tag, attrs, ...kids){
+  const n = document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(k==="text") n.textContent = v; else if(k==="class") n.className = v; else n.setAttribute(k,v);
+  }
+  kids.flat().forEach(c=>{ if(c!=null) n.append(c); });
+  return n;
+}
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+// Months are integers counted from January 1976, the survey's first month.
+const mShort = m => `${MONTHS[m%12]} ${1976+Math.floor(m/12)}`;
+const mLong = m => `${MONTHS_LONG[m%12]} ${1976+Math.floor(m/12)}`;
+const mKey = m => `${1976+Math.floor(m/12)}-${String(m%12+1).padStart(2,"0")}`;
+const keyM = k => (+k.slice(0,4)-1976)*12 + (+k.slice(5,7)-1);
+const FEB2020 = keyM("2020-02");
+const f0 = d3.format(",.0f"), f1 = d3.format(",.1f"), f2 = d3.format(",.2f"), s1 = d3.format("+,.1f");
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DUR = REDUCED ? 0 : 450;
+const lit = v => `'${String(v).replace(/'/g,"''")}'`;
+
+// ================================================================== what can be explored
+const AGE_ORDER = ["15 years and over","15 to 64 years","15 to 24 years","15 to 19 years","20 to 24 years","25 years and over",
+  "25 to 44 years","25 to 54 years","45 years and over","55 years and over","55 to 64 years","65 years and over"];
+const DIMS = {
+  place:    { noun:"province", col:"place", title:"Where?", total:"Canada", order:"lookup", label:k=>k, say:k=>k },
+  age:      { noun:"age group", col:"age_group", title:"What age?", total:"15 years and over", order:AGE_ORDER,
+              label:k=>k.replace(" years",""), say:k=>k.replace(" years","") },
+  gender:   { noun:"gender", col:"gender", title:"Men or women?", total:"All genders", order:["All genders","Men+","Women+"],
+              label:k=>({"All genders":"Everyone","Men+":"Men","Women+":"Women"})[k]||k,
+              say:k=>({"All genders":"everyone","Men+":"men","Women+":"women"})[k]||k },
+  industry: { noun:"industry", col:"industry", title:"Which industry?", total:"All industries", order:"value", label:k=>k,
+              say:k=>k==="All industries"?"all industries":k },
+  type:     { noun:"type of work", col:"type_of_work", title:"Full-time or part-time?", total:"All employees", order:["All employees","Full-time","Part-time"],
+              label:k=>({"All employees":"Both"})[k]||k,
+              say:k=>({"All employees":"full- or part-time","Full-time":"full-time","Part-time":"part-time"})[k]||k },
+  class:    { noun:"kind of employer", col:"class_of_worker", title:"Who do they work for?", total:"All classes",
+              order:["All classes","Employees","Private sector employees","Public sector employees","Self-employed"],
+              label:k=>({"All classes":"Everyone working","Employees":"All employees","Private sector employees":"Private sector","Public sector employees":"Public sector"})[k]||k,
+              say:k=>({"All classes":"all kinds of work","Employees":"jobs as an employee","Private sector employees":"the private sector","Public sector employees":"the public sector","Self-employed":"self-employment"})[k]||k },
+};
+// One cube per Parquet file. Each keeps StatCan's own totals as members, so a
+// view is one member per dimension and nothing is ever re-averaged here.
+const CUBES = {
+  labour:   { table:"labour_force", file:"labour_force.parquet", source:"14-10-0287", dims:["place","age","gender"], sa:true, what:"labour force data" },
+  industry: { table:"industry", file:"industry.parquet", source:"14-10-0355", dims:["place","industry"], sa:true, what:"industry data" },
+  class:    { table:"class_of_worker", file:"class_of_worker.parquet", source:"14-10-0288", dims:["place","class","gender"], sa:true, what:"employer data" },
+  duration: { table:"unemployment_duration", file:"unemployment_duration.parquet", source:"14-10-0342", dims:["place","age","gender"], sa:true, what:"job-search data" },
+  payAvg:   { table:"wages_average_hourly", file:"wages_average_hourly.parquet", source:"14-10-0063", dims:["place","industry","age","gender","type"], sa:false, what:"2.2 million rows of wage data" },
+  payMed:   { table:"wages_median_hourly", file:"wages_median_hourly.parquet", source:"14-10-0063", dims:["place","industry","age","gender","type"], sa:false, what:"2.2 million rows of wage data" },
+  payEmp:   { table:"wages_employees", file:"wages_employees.parquet", source:"14-10-0063", dims:["place","industry","age","gender","type"], sa:false, what:"2.2 million rows of employee counts" },
+};
+const SENT_PEOPLE = ["In ","place",", the ","measure"," for ","gender"," aged ","age"," was"];
+const SENT_PAY = ["In ","place",", the ","measure"," for ","gender"," working ","type",", aged ","age",", in ","industry"," was"];
+const MEASURES = [
+  { key:"unemployment_rate", group:"People", cube:"labour", col:"unemployment_rate", kind:"rate", upGood:false, name:"Unemployment rate", say:"unemployment rate", sent:SENT_PEOPLE },
+  { key:"employment_rate", group:"People", cube:"labour", col:"employment_rate", kind:"rate", upGood:true, name:"Employment rate", say:"employment rate", sent:SENT_PEOPLE },
+  { key:"participation_rate", group:"People", cube:"labour", col:"participation_rate", kind:"rate", upGood:null, name:"Participation rate", say:"participation rate", sent:SENT_PEOPLE },
+  { key:"employment", group:"People", cube:"labour", col:"employment", kind:"count", upGood:true, se:true, name:"People working", say:"number of people working", sent:SENT_PEOPLE },
+  { key:"full_time", group:"People", cube:"labour", col:"full_time_employment", kind:"count", upGood:true, name:"Working full-time", say:"number working full-time", sent:SENT_PEOPLE },
+  { key:"part_time", group:"People", cube:"labour", col:"part_time_employment", kind:"count", upGood:null, name:"Working part-time", say:"number working part-time", sent:SENT_PEOPLE },
+  { key:"unemployed", group:"People", cube:"labour", col:"unemployment", kind:"count", upGood:false, name:"Unemployed people", say:"number of unemployed people", sent:SENT_PEOPLE },
+  { key:"jobs_industry", group:"Industries", cube:"industry", col:"employment", kind:"count", upGood:true, se:true, name:"Jobs by industry", say:"number of jobs",
+    sent:["In ","place",", the ","measure"," in ","industry"," was"] },
+  { key:"jobs_class", group:"Employers", cube:"class", col:"employment", kind:"count", upGood:true, se:true, name:"Jobs by type of employer", say:"number of jobs",
+    sent:["In ","place",", the ","measure"," held by ","gender"," in ","class"," was"] },
+  { key:"avg_wage", group:"Pay", cube:"payAvg", col:"average_hourly_wage", kind:"dollars", upGood:true, name:"Average hourly wage", say:"average hourly wage", sent:SENT_PAY },
+  { key:"median_wage", group:"Pay", cube:"payMed", col:"median_hourly_wage", kind:"dollars", upGood:true, name:"Median hourly wage", say:"median hourly wage", sent:SENT_PAY },
+  { key:"employees", group:"Pay", cube:"payEmp", col:"employees", kind:"count", upGood:true, name:"Employees", say:"number of employees", sent:SENT_PAY },
+  { key:"long_term", group:"Job search", cube:"duration", col:"long_term_share_pct", kind:"rate", upGood:false, name:"Long-term unemployed", say:"share of unemployed people out of work 27 weeks or more",
+    sent:["In ","place",", the ","measure"," among ","gender"," aged ","age"," was"] },
+  { key:"avg_weeks", group:"Job search", cube:"duration", col:"average_weeks_unemployed", kind:"weeks", upGood:false, name:"Average time unemployed", say:"average time spent unemployed",
+    sent:["In ","place",", the ","measure"," for ","gender"," aged ","age"," was"] },
+];
+const MEASURE = Object.fromEntries(MEASURES.map(m=>[m.key,m]));
+const BASES = [["1","a month earlier",true],["12","a year earlier",false],["60","five years earlier",false],["feb2020","February 2020, before the pandemic",true]];
+const TILES = [
+  { measure:"unemployment_rate", label:"Unemployment rate", col:"unemployment_rate" },
+  { measure:"employment", label:"People working", col:"employment" },
+  { measure:"employment_rate", label:"Employment rate", col:"employment_rate" },
+  { measure:"avg_wage", label:"Average hourly wage", col:"average_hourly_wage" },
+  { measure:"long_term", label:"Long-term unemployed", col:"long_term_share_pct" },
+];
+const COLORS = ["--series-1","--series-2","--series-3"];
+
+// How each kind of number is written.
+function people(v){ return v>=1000 ? f2(v/1000)+" million" : f0(v*1000); }
+function peopleShort(v){ return v>=1000 ? f2(v/1000)+"M" : (v>=100 ? f0(v) : f1(v))+"k"; }
+const KIND = {
+  rate:    { val:v=>f1(v)+"%", short:v=>f1(v)+"%", axis:v=>v+"%", growth:false },
+  weeks:   { val:v=>f1(v)+" weeks", short:v=>f1(v)+" wk", axis:v=>v, growth:false },
+  dollars: { val:v=>"$"+f2(v), short:v=>"$"+f2(v), axis:v=>"$"+v, growth:false },
+  count:   { val:people, short:peopleShort, axis:v=>(v>0?"+":"")+v+"%", growth:true },
+};
+// The change between two readings, in words, with a tone when direction has a clear meaning.
+function change(M, v, b){
+  if(v==null || b==null || isNaN(v) || isNaN(b)) return null;
+  const d = v-b, up = d>0, tone = (d===0 || M.upGood==null) ? "" : (up===M.upGood ? "good" : "bad");
+  const arrow = d===0 ? "" : (up?"▲ ":"▼ ");
+  let long, mag;
+  if(M.kind==="rate"){ const a = f1(Math.abs(d)); long = `${a} ${a==="1.0"?"point":"points"}`; mag = a+" pts"; }
+  else if(M.kind==="weeks"){ long = `${f1(Math.abs(d))} weeks`; mag = f1(Math.abs(d))+" wk"; }
+  else if(M.kind==="dollars"){ long = `${f1(Math.abs(d/b*100))}% ($${f2(Math.abs(d))})`; mag = f1(Math.abs(d/b*100))+"%"; }
+  else { long = `${f0(Math.abs(d)*1000)} (${f1(Math.abs(d/b*100))}%)`; mag = f1(Math.abs(d/b*100))+"%"; }
+  // short: arrow plus size, so direction never rests on colour or a sign alone
+  return { d, up, tone, arrow, long, short: d===0 ? "no change" : arrow+mag, word: d===0 ? "unchanged" : (up?"up":"down") };
+}
+
+// ================================================================== state
+const S = {
+  measure:"unemployment_rate",
+  sel:Object.fromEntries(Object.entries(DIMS).map(([k,d])=>[k,d.total])),
+  asof:null,          // null = latest month
+  follow:true,        // the month sticks to the end of the window until the reader picks one
+  base:"12",
+  win:null,           // [first month, last month] shown on the chart
+  pins:[],            // comparison series: {id, label, sel}
+};
+let db, conn, LOOK = {}, LATEST = 0, HEAD = null, F = null, token = 0;
+let ghost = null, hoverFacet = null, playing = null;
+const QLOG = [];
+
+// ================================================================== DuckDB
+async function boot(){
+  const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+  const workerUrl = URL.createObjectURL(new Blob([`importScripts("${bundle.mainWorker}");`], {type:"text/javascript"}));
+  db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING), new Worker(workerUrl));
+  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+  URL.revokeObjectURL(workerUrl);
+  conn = await db.connect();
+}
+async function run(sql, log=true){
+  const t0 = performance.now();
+  const res = await conn.query(sql);
+  const rows = res.toArray().map(r=>r.toJSON());
+  if(log) QLOG.push({ sql:sql.trim(), ms:performance.now()-t0, n:rows.length });
+  return rows;
+}
+async function loadFile(table, file){
+  const resp = await fetch("data/"+file);
+  if(!resp.ok) throw new Error(`data/${file}: ${resp.status}`);
+  await db.registerFileBuffer(file, new Uint8Array(await resp.arrayBuffer()));
+  await run(`create table ${table} as select * from parquet_scan('${file}')`, false);
+}
+async function loadCube(cube){
+  if(cube.ready) return;
+  status(`Loading ${cube.what}…`);
+  await loadFile(cube.table, cube.file);
+  cube.rows = (await run(`select cast(count(*) as integer) as n from ${cube.table}`, false))[0].n;
+  cube.members = {};
+  for(const dim of cube.dims){
+    cube.members[dim] = new Set((await run(`select distinct ${DIMS[dim].col} as k from ${cube.table}`, false)).map(r=>r.k));
+  }
+  cube.ready = true;
+  status("");
+}
+function status(text){ const s = $("#status"); s.textContent = text; s.hidden = !text; }
+
+// ================================================================== fetching a view
+function facetSQL(cube, M, dim){
+  const where = cube.dims.filter(d=>d!==dim).map(d=>`${DIMS[d].col} = ${lit(S.sel[d])}`);
+  return `select ${DIMS[dim].col} as k, m, cast(${M.col} as double) as v${M.se?", se_1m, se_12m":""}\nfrom ${cube.table}\n`+
+    (where.length ? `where ${where.join("\n  and ")}\n` : "")+`order by k, m`;
+}
+function toSeries(rows, withSe){
+  const out = new Map();
+  for(const r of rows){
+    let s = out.get(r.k);
+    if(!s){
+      s = { v:new Float64Array(LATEST+1).fill(NaN) };
+      if(withSe){ s.se1 = new Float64Array(LATEST+1).fill(NaN); s.se12 = new Float64Array(LATEST+1).fill(NaN); }
+      out.set(r.k, s);
+    }
+    if(r.v!=null) s.v[r.m] = r.v;
+    if(withSe){ if(r.se_1m!=null) s.se1[r.m] = r.se_1m; if(r.se_12m!=null) s.se12[r.m] = r.se_12m; }
+  }
+  return out;
+}
+async function refresh(opts){
+  const my = ++token, M = MEASURE[S.measure], cube = CUBES[M.cube];
+  document.body.classList.add("busy");
+  try {
+    await loadCube(cube);
+    if(my!==token) return;
+    // Carry selections across measures where the new cube has that member.
+    for(const d of cube.dims) if(!cube.members[d].has(S.sel[d])) S.sel[d] = DIMS[d].total;
+    if(!cube.sa && (S.base==="1" || S.base==="feb2020")) S.base = "12";
+    QLOG.length = 0;
+    const data = {};
+    for(const dim of cube.dims){
+      const rows = await run(facetSQL(cube, M, dim));
+      if(my!==token) return;
+      data[dim] = toSeries(rows, !!M.se);
+    }
+    if(!HEAD || HEAD.place!==S.sel.place){
+      const rows = await run(`select * from headline where place = ${lit(S.sel.place)} order by m`, false);
+      if(my!==token) return;
+      HEAD = { place:S.sel.place, cols:{} };
+      for(const t of TILES){ const a = new Float64Array(LATEST+1).fill(NaN); rows.forEach(r=>{ if(r[t.col]!=null) a[r.m] = r[t.col]; }); HEAD.cols[t.col] = a; }
+    }
+    for(const p of S.pins){
+      if(p.v) continue;
+      const where = cube.dims.map(d=>`${DIMS[d].col} = ${lit(p.sel[d])}`).join("\n  and ");
+      const rows = await run(`select m, cast(${M.col} as double) as v\nfrom ${cube.table}\nwhere ${where}\norder by m`);
+      if(my!==token) return;
+      p.v = new Float64Array(LATEST+1).fill(NaN); rows.forEach(r=>{ if(r.v!=null) p.v[r.m] = r.v; });
+    }
+    const d0 = cube.dims[0];
+    F = { M, cube, data, focus:data[d0].get(S.sel[d0]) || { v:new Float64Array(LATEST+1).fill(NaN) }, rebuilt: !F || F.M.key!==M.key };
+    renderAll(opts);
+    pushURL();
+  } catch(e){ fail(e); }
+  finally { if(my===token) document.body.classList.remove("busy"); }
+}
+function fail(e){ console.error(e); status(""); $("#app").hidden = true; $("#asof").replaceChildren(el("div",{class:"err",text:`Something went wrong: ${e.message||e}`})); }
+
+// ================================================================== derived values
+function lastValid(a, upTo){ for(let i=Math.min(upTo,a.length-1); i>=0; i--) if(!isNaN(a[i])) return i; return -1; }
+function firstValid(a, from){ for(let i=Math.max(0,from); i<a.length; i++) if(!isNaN(a[i])) return i; return -1; }
+function asof(){ const i = lastValid(F.focus.v, S.asof ?? LATEST); return i<0 ? (S.asof ?? LATEST) : i; }
+function baseIdx(a){ if(S.base==="feb2020") return a>FEB2020 ? FEB2020 : a-12; return a-(+S.base); }
+function baseWords(a){ return S.base==="feb2020" ? (a>FEB2020 ? "February 2020" : "a year earlier") : BASES.find(b=>b[0]===S.base)[1]; }
+function sliceLabel(sel, cube){
+  const parts = cube.dims.filter(d=>sel[d]!==DIMS[d].total).map(d=>DIMS[d].label(sel[d]));
+  return parts.length ? parts.join(" · ") : DIMS[cube.dims[0]].label(sel[cube.dims[0]]);
+}
+// Counts are drawn as percent change from the start of the window, so places
+// and groups of very different size can share one axis.
+function plotted(v){
+  if(!KIND[F.M.kind].growth) return v;
+  const i0 = firstValid(v, S.win[0]), out = new Float64Array(v.length).fill(NaN);
+  if(i0<0) return out;
+  const b = v[i0];
+  for(let i=0;i<v.length;i++) out[i] = (v[i]/b-1)*100;
+  return out;
+}
+function margin(s, a){
+  if(!s || !s.se1) return null;
+  const se = S.base==="1" ? s.se1[a] : (S.base==="12" ? s.se12[a] : NaN);
+  return isNaN(se) ? null : 1.96*se;
+}
+
+// ================================================================== tooltip
+const tip = $("#tip");
+function showTip(title, rows, cx, cy){
+  tip.replaceChildren(el("div",{class:"tt",text:title}));
+  rows.forEach(r=>{
+    const row = el("div",{class:"tr"});
+    const k = el("i",{class:"tk"}); k.style.background = `var(${r.color})`; row.append(k);
+    row.append(el("b",{text:r.value}), el("span",{class:"n",text:r.name}));
+    tip.append(row);
+  });
+  tip.style.opacity = 1;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = cx+14, y = cy-h-10;
+  if(x+w > innerWidth-8) x = cx-w-14;
+  if(x<8) x = 8;
+  if(y<8) y = cy+16;
+  tip.style.left = x+"px"; tip.style.top = y+"px";
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+// ================================================================== sentence and readout
+const _measure = document.createElement("canvas").getContext("2d");
+function textWidth(text, font){ _measure.font = font; return _measure.measureText(text).width; }
+function fit(text, maxPx){
+  const font = "12px 'IBM Plex Sans', sans-serif";
+  if(textWidth(text,font)<=maxPx) return text;
+  let t = text; while(t.length>1 && textWidth(t+"…",font)>maxPx) t = t.slice(0,-1);
+  return t.trimEnd()+"…";
+}
+function inlineSelect(options, value, label, onChange){
+  // options: [[value,text]] or [{group, items:[[value,text]]}]
+  const s = el("select",{class:"inl","aria-label":label});
+  options.forEach(o=>{
+    if(o.group) s.append(el("optgroup",{label:o.group}, o.items.map(([v,t])=>el("option",{value:v,text:t}))));
+    else s.append(el("option",{value:o[0],text:o[1]}));
+  });
+  s.value = value;
+  const size = () => { const cs = getComputedStyle(s); s.style.width = Math.ceil(textWidth(s.selectedOptions[0]?.text||"", `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`)+26)+"px"; };
+  s.addEventListener("change",()=>{ size(); onChange(s.value); });
+  queueMicrotask(size);
+  return s;
+}
+function memberOrder(dim, members){
+  const D = DIMS[dim];
+  const ref = D.order==="lookup" ? LOOK.place : (D.order==="value" ? LOOK.industry : D.order);
+  return ref.filter(k=>members.has(k));
+}
+function renderSentence(){
+  const M = F.M, cube = F.cube, host = $("#sentence");
+  const groups = [...new Set(MEASURES.map(m=>m.group))].map(g=>({ group:g, items:MEASURES.filter(m=>m.group===g).map(m=>[m.key,m.say]) }));
+  const parts = M.sent.map(p=>{
+    if(p==="measure") return inlineSelect(groups, M.key, "Measure", v=>setMeasure(v));
+    if(DIMS[p]) return inlineSelect(memberOrder(p, cube.members[p]).map(k=>[k, DIMS[p].say(k)]), S.sel[p], DIMS[p].title, v=>select(p, v));
+    return p;
+  });
+  host.replaceChildren(...parts);
+  if(cube.dims.some(d=>S.sel[d]!==DIMS[d].total)){
+    const b = el("button",{class:"reset",type:"button",text:"Start over"});
+    b.addEventListener("click",()=>{ cube.dims.forEach(d=>S.sel[d] = DIMS[d].total); refresh(); });
+    host.append(" ", b);
+  }
+}
+function renderReadout(){
+  const M = F.M, a = asof(), b = baseIdx(a), v = F.focus.v[a], host = $("#readout");
+  if(isNaN(v)){
+    host.replaceChildren(el("span",{class:"rest",text:"not published by Statistics Canada for this combination. Loosen one of the choices above, or pick another row below."}));
+    return;
+  }
+  const ch = change(M, v, F.focus.v[b]);
+  const bases = BASES.filter(x=>F.cube.sa || !x[2]).map(x=>[x[0],x[1]]);
+  const kids = [el("span",{class:"big",text:KIND[M.kind].val(v)}), el("span",{class:"when",text:`in ${mLong(a)},`})];
+  if(ch) kids.push(el("span",{class:"delta "+ch.tone,text:ch.d===0 ? "unchanged" : `${ch.arrow}${ch.word} ${ch.long}`}));
+  else kids.push(el("span",{class:"rest",text:"with no earlier figure to compare,"}));
+  kids.push(el("span",{class:"rest"}, "from ", inlineSelect(bases, S.base, "Compared with", val=>{ S.base = val; renderLive(); renderPrompts(); pushURL(); })));
+  const moe = margin(F.focus, a);
+  if(moe!=null && ch){
+    kids.push(el("span",{class:"moe",text:`The survey's margin of error on that change is ±${f0(moe*1000)}, so it is ${Math.abs(ch.d)>moe?"larger than chance alone would explain":"too small to tell apart from no change"}.`}));
+  } else if(!F.cube.sa){
+    kids.push(el("span",{class:"moe",text:"Not seasonally adjusted, employees only, current dollars. Compare the same month across years."}));
+  }
+  host.replaceChildren(...kids);
+}
+
+// ================================================================== tiles
+function sparkline(values){
+  const w = 56, h = 22, svg = d3.create("svg").attr("width",w).attr("height",h).attr("aria-hidden","true");
+  const x = d3.scaleLinear().domain([0,values.length-1]).range([3,w-5]);
+  const [lo,hi] = d3.extent(values), y = d3.scaleLinear().domain(lo===hi?[lo-1,hi+1]:[lo,hi]).range([h-4,4]);
+  svg.append("path").attr("fill","none").style("stroke","var(--context)").attr("stroke-width",1.5).attr("stroke-linejoin","round")
+    .attr("d",d3.line().x((_,i)=>x(i)).y(v=>y(v))(values));
+  svg.append("circle").attr("cx",x(values.length-1)).attr("cy",y(values[values.length-1])).attr("r",2.8)
+    .style("fill","var(--series-1)").style("stroke","var(--surface)").attr("stroke-width",1.5);
+  return svg.node();
+}
+function renderTiles(){
+  const a0 = asof();
+  $("#tiles").replaceChildren(...TILES.map(t=>{
+    const M = MEASURE[t.measure], col = HEAD.cols[t.col], a = lastValid(col, a0);
+    const b = el("button",{class:"tile",type:"button","aria-pressed":String(S.measure===t.measure)});
+    b.append(el("span",{class:"t-label",text:`${t.label}${S.sel.place==="Canada"?"":" · "+S.sel.place}`}));
+    if(a<0){ b.append(el("span",{class:"t-delta",text:"Not available for this month"})); }
+    else {
+      const row = el("span",{class:"t-row"}, el("span",{class:"t-val",text:KIND[M.kind].short(col[a])}));
+      const hist = Array.from(col.slice(Math.max(0,a-24), a+1)).filter(v=>!isNaN(v));
+      if(hist.length>2) row.append(sparkline(hist));
+      const ch = change(M, col[a], col[a-12]);
+      b.append(row, el("span",{class:"t-delta "+(ch?ch.tone:""),text:ch ? (ch.d===0 ? "No change in a year" : `${ch.short} in a year`) : ""}));
+    }
+    b.addEventListener("click",()=>setMeasure(t.measure));
+    return b;
+  }));
+}
+
+// ================================================================== suggested next clicks
+function renderPrompts(){
+  const M = F.M, a = asof(), b = baseIdx(a), host = $("#prompts"), K = KIND[M.kind], out = [];
+  const cur = F.focus.v[a];
+  for(const dim of F.cube.dims){
+    const D = DIMS[dim], cand = [];
+    for(const k of memberOrder(dim, new Set(F.data[dim].keys()))){
+      if(k===S.sel[dim] || k===D.total) continue;
+      const s = F.data[dim].get(k), v = s.v[a], vb = s.v[b];
+      if(isNaN(v)) continue;
+      cand.push({ k, v, d: K.growth||M.kind==="dollars" ? (v/vb-1)*100 : v-vb, ch:change(M, v, vb) });
+    }
+    if(cand.length<2) continue;
+    const go = k => () => select(dim, k);
+    if(!K.growth){
+      const hi = d3.greatest(cand, c=>c.v), lo = d3.least(cand, c=>c.v);
+      const pick = isNaN(cur) || Math.abs(hi.v-cur)>=Math.abs(lo.v-cur) ? hi : lo;
+      out.push({ dim, score:Math.abs(pick.v-(isNaN(cur)?0:cur))/(Math.abs(cur)||1),
+        fact:[`${pick===hi?"Highest":"Lowest"} ${D.noun}: `, el("b",{text:D.label(pick.k)}), `, at ${K.val(pick.v)}.`], go:`Look at ${D.label(pick.k)}`, run:go(pick.k) });
+    }
+    const movers = cand.filter(c=>!isNaN(c.d) && c.ch && c.ch.d!==0);
+    if(movers.length){
+      const mv = d3.greatest(movers, c=>Math.abs(c.d));
+      out.push({ dim, score:Math.abs(mv.d)/10,
+        fact:[`Biggest move by ${D.noun}: `, el("b",{text:D.label(mv.k)}), `, ${mv.ch.word} ${mv.ch.long} from ${baseWords(a)}.`], go:`Look at ${D.label(mv.k)}`, run:go(mv.k) });
+    }
+  }
+  // One suggestion per breakdown first, strongest first.
+  const chosen = [], seen = new Set();
+  [...out].sort((p,q)=>q.score-p.score).forEach(p=>{ if(!seen.has(p.dim) && chosen.length<3){ seen.add(p.dim); chosen.push(p); } });
+  // A moment in this series' own history worth visiting.
+  const v = F.focus.v, first = firstValid(v,0);
+  if(first>=0 && !isNaN(cur)){
+    let since = -1, sinceLow = -1;
+    for(let i=a-1;i>=first;i--){ if(!isNaN(v[i]) && v[i]>=cur){ since = i; break; } }
+    for(let i=a-1;i>=first;i--){ if(!isNaN(v[i]) && v[i]<=cur){ sinceLow = i; break; } }
+    const everything = () => setWindow([first, LATEST]);
+    if(since<0 && a-first>=60){
+      chosen.push({ fact:["This is the ", el("b",{text:"highest on record"}), `, in figures going back to ${mShort(first)}.`], go:"See the whole history", run:everything });
+    } else if(sinceLow<0 && a-first>=60){
+      chosen.push({ fact:["This is the ", el("b",{text:"lowest on record"}), `, in figures going back to ${mShort(first)}.`], go:"See the whole history", run:everything });
+    } else if(since>=0 && a-since>=24){
+      chosen.push({ fact:["This is the ", el("b",{text:`highest since ${mShort(since)}`}), "."], go:"See how it got here", run:()=>setWindow([Math.max(first,since-12), Math.min(LATEST,a+6)]) });
+    } else if(sinceLow>=0 && a-sinceLow>=24){
+      chosen.push({ fact:["This is the ", el("b",{text:`lowest since ${mShort(sinceLow)}`}), "."], go:"See how it got here", run:()=>setWindow([Math.max(first,sinceLow-12), Math.min(LATEST,a+6)]) });
+    } else {
+      let pk = first; for(let i=first;i<=LATEST;i++) if(!isNaN(v[i]) && v[i]>v[pk]) pk = i;
+      if(pk!==a) chosen.push({ fact:["The record high was ", el("b",{text:`${K.val(v[pk])} in ${mShort(pk)}`}), "."], go:`Go to ${mShort(pk)}`,
+        run:()=>{ S.asof = pk; S.follow = false; setWindow([Math.max(first,pk-36), Math.min(LATEST,pk+48)]); } });
+    }
+  }
+  host.replaceChildren(...chosen.map(p=>{
+    const b = el("button",{class:"prompt",type:"button"}, el("span",{}, p.fact), el("span",{class:"go",text:p.go+" →"}));
+    b.addEventListener("click",p.run);
+    return b;
+  }));
+}
+
+// ================================================================== the timeline
+const SP = { cur:null, dom:null, timer:null };
+function spineSeries(){
+  const sels = [S.sel, ...S.pins.map(p=>p.sel)];
+  const vary = F.cube.dims.filter(d=>sels.some(x=>x[d]!==S.sel[d]));
+  const name = sel => {
+    const parts = F.cube.dims.filter(d=>sel[d]!==DIMS[d].total || vary.includes(d)).map(d=>DIMS[d].label(sel[d]));
+    return parts.length ? parts.join(" · ") : DIMS[F.cube.dims[0]].label(sel[F.cube.dims[0]]);
+  };
+  const list = [{ id:"focus", color:COLORS[0], name:name(S.sel), v:F.focus.v }];
+  S.pins.forEach((p,i)=>list.push({ id:p.id, color:COLORS[i+1], name:name(p.sel), v:p.v, pin:p }));
+  if(ghost && F.data[ghost.dim] && F.data[ghost.dim].has(ghost.k))
+    list.push({ id:"ghost", color:"--context", name:DIMS[ghost.dim].label(ghost.k), v:F.data[ghost.dim].get(ghost.k).v, ghost:true });
+  return list;
+}
+function spineDomain(list){
+  let lo = Infinity, hi = -Infinity;
+  const consider = v => { const p = plotted(v); for(let i=S.win[0]; i<=S.win[1]; i++){ const x = p[i]; if(!isNaN(x)){ if(x<lo) lo = x; if(x>hi) hi = x; } } };
+  list.forEach(s=>consider(s.v));
+  // While the pointer is over a breakdown panel, make room for all of its rows
+  // so previews do not rescale the axis on every row.
+  if(hoverFacet && F.data[hoverFacet]) memberOrder(hoverFacet, new Set(F.data[hoverFacet].keys())).forEach(k=>consider(F.data[hoverFacet].get(k).v));
+  if(lo===Infinity) return [0,1];
+  if(KIND[F.M.kind].growth){ lo = Math.min(lo,0); hi = Math.max(hi,0); }
+  const pad = (hi-lo)*0.1 || 1;
+  return d3.scaleLinear().domain([lo-pad, hi+pad]).nice(5).domain();
+}
+function renderSpine(animate){
+  const list = spineSeries(), target = plotted(F.focus.v), dom1 = spineDomain(list);
+  if(SP.timer){ SP.timer.stop(); SP.timer = null; }
+  if(!animate || !SP.cur || DUR===0){ SP.cur = target; SP.dom = dom1; paintSpine(list); return; }
+  const from = SP.cur, dom0 = SP.dom, ease = d3.easeCubicInOut;
+  SP.timer = d3.timer(elapsed=>{
+    const t = Math.min(1, elapsed/DUR), e = ease(t), cur = new Float64Array(target.length);
+    for(let i=0;i<cur.length;i++){
+      const p = from[i], q = target[i];
+      cur[i] = isNaN(q) ? NaN : (isNaN(p) ? q : p+(q-p)*e);
+    }
+    SP.cur = cur; SP.dom = [dom0[0]+(dom1[0]-dom0[0])*e, dom0[1]+(dom1[1]-dom0[1])*e];
+    paintSpine(list);
+    if(t>=1){ SP.timer.stop(); SP.timer = null; }
+  });
+}
+function yearTicks(m0, m1, iw){
+  const years = (m1-m0)/12, step = [1,2,5,10,20].find(s=>years/s <= Math.max(2, iw/70)) || 20, out = [];
+  for(let m=Math.ceil(m0/12)*12; m<=m1; m+=12) if((1976+m/12)%step===0) out.push(m);
+  return out;
+}
+function paintSpine(list){
+  const host = $("#spine"), W = host.clientWidth || 640, H = W<480 ? 250 : 300, m = {t:26,r:16,b:24,l:46};
+  const iw = W-m.l-m.r, ih = H-m.t-m.b, M = F.M, a = asof(), b = baseIdx(a);
+  let svg = d3.select(host).select("svg");
+  if(svg.empty() || +svg.attr("data-w")!==W){
+    host.replaceChildren();
+    svg = d3.select(host).append("svg").attr("data-w",W).attr("viewBox",`0 0 ${W} ${H}`).attr("width","100%").attr("height",H)
+      .attr("role","img").attr("tabindex",0);
+    svg.append("defs").append("clipPath").attr("id","spine-clip").append("rect").attr("width",iw).attr("height",ih+2).attr("y",-1);
+    const g = svg.append("g").attr("class","root").attr("transform",`translate(${m.l},${m.t})`);
+    ["bands","gridlines ygrid","axis yaxis","axis xaxis","zero","lines","marks","cursor","cross"].forEach(c=>g.append("g").attr("class",c));
+    g.select(".lines").attr("clip-path","url(#spine-clip)");
+    g.select(".xaxis").attr("transform",`translate(0,${ih})`);
+    g.append("rect").attr("class","overlay").attr("width",iw).attr("height",ih+m.t).attr("y",-m.t).attr("fill","transparent");
+    wireSpine(svg, g, ih);
+  }
+  svg.attr("aria-label",`${M.name} over time for ${list[0].name}. Use the left and right arrow keys to move through months, and space to play.`);
+  const g = svg.select("g.root");
+  const x = d3.scaleLinear().domain(S.win).range([0,iw]), y = d3.scaleLinear().domain(SP.dom).range([ih,0]);
+  SP.x = x; SP.list = list;
+
+  g.select(".bands").selectAll("rect").data(LOOK.recessions.filter(r=>r.m_end>=S.win[0] && r.m_start<=S.win[1]), r=>r.label).join("rect")
+    .attr("x",r=>x(Math.max(S.win[0],r.m_start))).attr("width",r=>Math.max(1.5, x(Math.min(S.win[1],r.m_end+1))-x(Math.max(S.win[0],r.m_start))))
+    .attr("y",0).attr("height",ih).style("fill","var(--band)");
+  g.select(".ygrid").call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(""));
+  g.select(".yaxis").call(d3.axisLeft(y).ticks(5).tickSize(0).tickPadding(8).tickFormat(KIND[M.kind].axis)).call(s=>s.select(".domain").remove());
+  g.select(".xaxis").call(d3.axisBottom(x).tickValues(yearTicks(S.win[0],S.win[1],iw)).tickFormat(v=>1976+v/12).tickSizeOuter(0));
+  const z = SP.dom[0]<0 && SP.dom[1]>0;
+  g.select(".zero").selectAll("line").data(z?[0]:[]).join("line").attr("x1",0).attr("x2",iw).attr("y1",y(0)).attr("y2",y(0)).style("stroke","var(--axis)");
+
+  const lo = Math.max(0,S.win[0]-1), hi = Math.min(LATEST,S.win[1]+1);
+  const line = vals => { let d = "", pen = false; for(let i=lo;i<=hi;i++){ const v = vals[i]; if(isNaN(v)){ pen = false; continue; } d += (pen?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1); pen = true; } return d; };
+  const drawn = list.map(s=>({ ...s, p: s.id==="focus" ? SP.cur : plotted(s.v) }));
+  g.select(".lines").selectAll("path").data([...drawn].reverse(), s=>s.id).join("path")
+    .attr("fill","none").attr("stroke-linejoin","round").attr("stroke-linecap","round")
+    .attr("stroke-width",s=>s.ghost?1.5:2).style("stroke",s=>`var(${s.color})`).attr("d",s=>line(s.p));
+
+  // Cursor: the month every breakdown below is showing.
+  const cx = x(a), cur = g.select(".cursor");
+  cur.selectAll("line").data([0]).join("line").attr("x1",cx).attr("x2",cx).attr("y1",-8).attr("y2",ih).style("stroke","var(--ink)").attr("stroke-width",1);
+  const tag = mShort(a), tw = textWidth(tag,"600 11px 'IBM Plex Sans', sans-serif")+14, tx = Math.max(0, Math.min(iw-tw, cx-tw/2));
+  cur.selectAll("rect").data([0]).join("rect").attr("x",tx).attr("y",-m.t+2).attr("width",tw).attr("height",17).attr("rx",8.5).style("fill","var(--ink)");
+  cur.selectAll("text").data([0]).join("text").attr("x",tx+tw/2).attr("y",-m.t+14).attr("text-anchor","middle")
+    .attr("font-size",11).attr("font-weight",600).style("fill","var(--surface)").style("font-family","var(--sans)").text(tag);
+  cur.style("display", a<S.win[0]||a>S.win[1] ? "none" : null);
+
+  const marks = [];
+  drawn.forEach(s=>{ if(!isNaN(s.p[a]) && a>=S.win[0] && a<=S.win[1]) marks.push({ id:s.id, x:cx, y:y(s.p[a]), color:s.color, r:s.ghost?3.5:4.5, fill:true }); });
+  if(b>=S.win[0] && b<=S.win[1] && !isNaN(SP.cur[b])) marks.push({ id:"base", x:x(b), y:y(SP.cur[b]), color:COLORS[0], r:4, fill:false });
+  g.select(".marks").selectAll("circle").data(marks, d=>d.id).join("circle").attr("cx",d=>d.x).attr("cy",d=>d.y).attr("r",d=>d.r)
+    .style("fill",d=>d.fill?`var(${d.color})`:"var(--surface)").style("stroke",d=>d.fill?"var(--surface)":`var(${d.color})`).attr("stroke-width",2);
+
+  renderLegend(list, a);
+}
+function renderLegend(list, a){
+  const K = KIND[F.M.kind];
+  $("#legend").replaceChildren(...list.map(s=>{
+    const key = el("i",{class:"key"}); key.style.background = `var(${s.color})`;
+    const it = el("span",{class:"it"}, key, el("b",{text:isNaN(s.v[a])?"–":K.short(s.v[a])}), el("span",{class:"n",text:s.ghost?`${s.name} (preview)`:s.name}));
+    if(s.pin){ const x = el("button",{class:"x",type:"button","aria-label":`Remove ${s.name}`,text:"×"}); x.addEventListener("click",()=>togglePin(s.pin)); it.append(x); }
+    return it;
+  }));
+}
+function wireSpine(svg, g, ih){
+  const cross = g.select(".cross"), ov = g.select(".overlay");
+  const monthAt = ev => Math.max(S.win[0], Math.min(S.win[1], Math.round(SP.x.invert(d3.pointer(ev, ov.node())[0]))));
+  let dragging = false;
+  ov.on("pointerdown",ev=>{ dragging = true; ov.node().setPointerCapture(ev.pointerId); stopPlay(); $("#spine-hint").hidden = true; hideTip(); cross.selectAll("*").remove(); setAsof(monthAt(ev), true); })
+    .on("pointermove",ev=>{
+      const mm = monthAt(ev);
+      if(dragging){ setAsof(mm, true); return; }
+      cross.selectAll("line").data([0]).join("line").attr("x1",SP.x(mm)).attr("x2",SP.x(mm)).attr("y1",0).attr("y2",ih).style("stroke","var(--axis)");
+      const K = KIND[F.M.kind];
+      const rows = SP.list.filter(s=>!isNaN(s.v[mm])).map(s=>({ color:s.color, value:K.short(s.v[mm]), name:s.name }));
+      if(rows.length) showTip(`${mShort(mm)} · click to go here`, rows, ev.clientX, ev.clientY);
+    })
+    .on("pointerup pointercancel",()=>{ if(dragging){ dragging = false; endScrub(); } })
+    .on("pointerleave",()=>{ cross.selectAll("*").remove(); hideTip(); });
+  svg.on("keydown",ev=>{
+    const a = asof(); let to = null;
+    if(ev.key==="ArrowLeft") to = a-1; else if(ev.key==="ArrowRight") to = a+1;
+    else if(ev.key==="Home") to = S.win[0]; else if(ev.key==="End") to = S.win[1];
+    else if(ev.key===" "){ ev.preventDefault(); togglePlay(); return; }
+    if(to==null) return;
+    ev.preventDefault(); stopPlay(); setAsof(Math.max(S.win[0], Math.min(S.win[1], to)));
+  });
+}
+// The strip under the chart: the whole history, with a brush to pick the window.
+function renderContext(){
+  const host = $("#context"), W = host.clientWidth || 640, H = 46, m = {l:46,r:16};
+  const iw = W-m.l-m.r, v = F.focus.v, first = Math.max(0, firstValid(v,0));
+  host.replaceChildren();
+  const svg = d3.select(host).append("svg").attr("viewBox",`0 0 ${W} ${H}`).attr("width","100%").attr("height",H).attr("aria-hidden","true");
+  const g = svg.append("g").attr("transform",`translate(${m.l},4)`);
+  const x = d3.scaleLinear().domain([first, LATEST]).range([0,iw]);
+  const vals = Array.from(v).filter(d=>!isNaN(d));
+  if(!vals.length) return;
+  const ext = d3.extent(vals), y = d3.scaleLinear().domain(ext[0]===ext[1]?[ext[0]-1,ext[1]+1]:ext).range([24,2]);
+  const pts = []; for(let i=first;i<=LATEST;i++) if(!isNaN(v[i])) pts.push([x(i), y(v[i])]);
+  g.append("path").attr("fill","none").style("stroke","var(--context)").attr("stroke-width",1.25).attr("d",d3.line()(pts));
+  g.append("g").attr("class","axis").attr("transform","translate(0,26)")
+    .call(d3.axisBottom(x).tickValues(yearTicks(first,LATEST,iw)).tickFormat(d=>1976+d/12).tickSize(3).tickSizeOuter(0)).call(s=>s.select(".domain").remove());
+  const brush = d3.brushX().extent([[0,0],[iw,26]]).on("brush end",ev=>{
+    if(!ev.sourceEvent) return;
+    if(!ev.selection){ g.select(".brush").call(brush.move, S.win.map(x)); return; }
+    const [p,q] = ev.selection.map(x.invert).map(Math.round);
+    if(q-p<12){ if(ev.type==="end") g.select(".brush").call(brush.move, S.win.map(x)); return; }
+    stopPlay(); $("#spine-hint").hidden = true; setWindow([p,q], ev.type!=="end", true);
+  });
+  g.append("g").attr("class","brush").call(brush).call(brush.move, [Math.max(first,S.win[0]), S.win[1]].map(x));
+}
+function renderJumps(){
+  const first = Math.max(0, firstValid(F.focus.v,0));
+  const items = [["Last 5 years",[LATEST-60,LATEST]],["Last 10 years",[LATEST-120,LATEST]]]
+    .concat(LOOK.recessions.filter(r=>r.m_start>=first+12).map(r=>[`${r.label} recession`,[r.m_start-18, r.m_end+36], r.m_end]))
+    .concat([["Everything",[first,LATEST]]]);
+  const play = el("button",{class:"chip play",type:"button",id:"play",text:"▶ Play"});
+  play.addEventListener("click",togglePlay);
+  $("#jumps").replaceChildren(play, ...items.map(([label,win,at])=>{
+    const b = el("button",{class:"chip",type:"button",text:label});
+    b.addEventListener("click",()=>{ stopPlay(); S.asof = at ?? null; S.follow = at==null; setWindow([Math.max(first,win[0]), Math.min(LATEST,win[1])]); });
+    return b;
+  }));
+}
+function renderSpineText(){
+  const M = F.M, K = KIND[M.kind], i0 = firstValid(F.focus.v, S.win[0]);
+  $("#spine-title").textContent = `${M.name} · ${sliceLabel(S.sel, F.cube)}`;
+  $("#spine-sub").textContent = (K.growth ? `Percent change since ${i0>=0?mShort(i0):"the start of the window"}, so places and groups of different size can share one axis. ` : "")
+    + (F.cube.sa ? "Seasonally adjusted. " : "Not seasonally adjusted. ") + "Shaded bands are recessions. The hollow dot is the month you are comparing with.";
+}
+function fillSpineTable(){
+  const d = $("#spine-table"); if(!d.open) return;
+  const list = spineSeries().filter(s=>!s.ghost), K = KIND[F.M.kind], rows = [];
+  for(let i=S.win[1]; i>=S.win[0]; i--) rows.push([mShort(i), ...list.map(s=>isNaN(s.v[i])?"":K.short(s.v[i]))]);
+  d.querySelector(".tblwrap")?.remove();
+  d.append(el("div",{class:"tblwrap"}, el("table",{}, el("thead",{}, el("tr",{}, ["Month",...list.map(s=>s.name)].map(c=>el("th",{text:c,scope:"col"})))),
+    el("tbody",{}, rows.map(r=>el("tr",{}, r.map(c=>el("td",{text:c}))))))));
+}
+$("#spine-table").addEventListener("toggle",fillSpineTable);
+
+// ================================================================== breakdown panels
+function facetRows(dim){
+  const D = DIMS[dim], a = asof(), b = baseIdx(a), K = KIND[F.M.kind], data = F.data[dim];
+  const rows = memberOrder(dim, new Set(data.keys())).map(k=>{
+    const s = data.get(k), v = s.v[a], vb = s.v[b], mg = margin(s, a);
+    return { k, s, v, vb, label:D.label(k), g:(v/vb-1)*100, band: mg!=null && vb ? mg/vb*100 : null, ch:change(F.M, v, vb) };
+  }).filter(r=>!isNaN(r.v));
+  if(D.order==="lookup" || D.order==="value"){
+    const key = r => K.growth ? (isNaN(r.g) ? -Infinity : r.g) : r.v;
+    rows.sort((p,q)=>(q.k===D.total)-(p.k===D.total) || key(q)-key(p));
+  }
+  return rows;
+}
+function buildFacets(){
+  $("#facets").replaceChildren(...F.cube.dims.map(dim=>{
+    const card = el("section",{class:"facet","data-dim":dim}, el("h3",{text:DIMS[dim].title}), el("p",{class:"sub"}), el("div",{class:"plot"}));
+    card.addEventListener("pointerenter",ev=>{ if(ev.pointerType==="mouse"){ hoverFacet = dim; renderSpine(true); } });
+    card.addEventListener("pointerleave",()=>{ if(hoverFacet || ghost){ hoverFacet = null; ghost = null; renderSpine(true); } });
+    return card;
+  }));
+}
+function drawFacet(dim, dur){
+  const card = document.querySelector(`.facet[data-dim="${dim}"]`), host = card.querySelector(".plot");
+  const W = host.clientWidth || 480, stacked = W<430, rowH = stacked?44:28, K = KIND[F.M.kind], rows = facetRows(dim), a = asof();
+  card.querySelector(".sub").textContent = rows.length
+    ? (K.growth ? `Percent change from ${baseWords(a)} to ${mShort(a)}, with the level beside it.` : `${mShort(a)}, and the change from ${baseWords(a)}.`)
+    : "";
+  if(!rows.length){ host.replaceChildren(el("div",{class:"empty",text:"Not published for this combination."})); return; }
+  const pinW = 26, deltaW = 62, valueW = 62, sparkW = W>=400 ? 58 : 0;
+  const labelW = stacked ? 0 : Math.min(170, W*0.34);
+  const midY = stacked ? 31 : rowH/2, thick = 10;
+  const trackX = labelW, trackW = W-labelW-valueW-deltaW-sparkW-pinW-12;
+  const H = rows.length*rowH+4;
+  let svg = d3.select(host).select("svg");
+  const sig = `${W}|${F.M.key}`;
+  if(svg.empty() || svg.attr("data-sig")!==sig){
+    host.replaceChildren();
+    svg = d3.select(host).append("svg").attr("data-sig",sig).attr("width","100%").attr("role","list").attr("aria-label",DIMS[dim].title);
+    svg.append("line").attr("class","zero").style("stroke","var(--axis)");
+  }
+  svg.attr("viewBox",`0 0 ${W} ${H}`).attr("height",H);
+
+  let x;
+  if(K.growth){
+    const ext = d3.max(rows, r=>Math.max(Math.abs(isNaN(r.g)?0:r.g), r.band||0)) || 1;
+    x = d3.scaleLinear().domain([-ext,ext]).range([trackX+2, trackX+trackW-2]);
+  } else {
+    x = d3.scaleLinear().domain([0, d3.max(rows, r=>Math.max(r.v, isNaN(r.vb)?0:r.vb))*1.04]).range([trackX, trackX+trackW]);
+  }
+  svg.select("line.zero").attr("x1",x(0)).attr("x2",x(0)).attr("y1",0).attr("y2",H);
+  // Row sparklines cover the window on the main chart; each has its own scale.
+  const sp = {}, sy = {};
+  if(sparkW){
+    rows.forEach(r=>{
+      const p = r.s.v; let lo = Infinity, hi = -Infinity;
+      for(let i=S.win[0];i<=S.win[1];i++){ const q = p[i]; if(!isNaN(q)){ if(q<lo) lo = q; if(q>hi) hi = q; } }
+      sp[r.k] = p; sy[r.k] = d3.scaleLinear().domain(lo===hi?[lo-1,hi+1]:[lo,hi]).range([midY+8,midY-8]);
+    });
+  }
+  const sx = d3.scaleLinear().domain(S.win).range([0,sparkW-8]);
+  const sparkPath = (p, y) => { let d = "", pen = false; for(let i=S.win[0];i<=S.win[1];i++){ const q = p[i]; if(isNaN(q)){ pen = false; continue; } d += (pen?"L":"M")+sx(i).toFixed(1)+","+y(q).toFixed(1); pen = true; } return d; };
+  const hbar = (x0,x1,y0,h,r) => { r = Math.max(0, Math.min(r, h/2, Math.abs(x1-x0)));
+    return x1>=x0 ? `M${x0},${y0}H${x1-r}q${r},0 ${r},${r}V${y0+h-r}q0,${r} ${-r},${r}H${x0}Z` : `M${x0},${y0}H${x1+r}q${-r},0 ${-r},${r}V${y0+h-r}q0,${r} ${r},${r}H${x0}Z`; };
+  const isPinned = r => S.pins.some(p=>p.id===pinFor(dim,r.k).id);
+
+  const sel = svg.selectAll("g.row").data(rows, r=>r.k);
+  sel.exit().remove();
+  const ent = sel.enter().append("g").attr("class","row").attr("role","listitem").attr("tabindex",0)
+    .attr("transform",(r,i)=>`translate(0,${i*rowH})`);
+  ent.append("rect").attr("class","hit").attr("width",W).attr("height",rowH).attr("rx",4);
+  ent.append("rect").attr("class","band").attr("rx",3).style("fill","var(--band)");
+  ent.append("path").attr("class","bar");
+  ent.append("circle").attr("class","was").attr("r",3.5).style("fill","var(--surface)").style("stroke","var(--ink2)").attr("stroke-width",1.5);
+  ent.append("text").attr("class","lbl name").attr("dy","0.35em");
+  ent.append("text").attr("class","lbl num strong val").attr("dy","0.35em").attr("text-anchor","end");
+  ent.append("text").attr("class","lbl num chg").attr("dy","0.35em").attr("text-anchor","end").attr("font-size",11.5);
+  ent.append("path").attr("class","spark").attr("fill","none").attr("stroke-width",1.25).attr("stroke-linejoin","round");
+  ent.append("circle").attr("class","sparkdot").attr("r",2.2);
+  const pin = ent.append("g").attr("class","pin").attr("role","button");
+  pin.append("circle").attr("r",8); pin.append("text").attr("dy","0.34em");
+  ent.append("title");
+  ent.on("pointerenter",(ev,r)=>{ if(ev.pointerType==="mouse" && r.k!==S.sel[dim]){ ghost = {dim, k:r.k}; renderSpine(false); } })
+     .on("pointerleave",()=>{ if(ghost){ ghost = null; renderSpine(false); } })
+     .on("click",(ev,r)=>select(dim, r.k===S.sel[dim] ? DIMS[dim].total : r.k))
+     .on("keydown",(ev,r)=>{
+        if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); select(dim, r.k===S.sel[dim] ? DIMS[dim].total : r.k); }
+        else if(ev.key==="c"||ev.key==="C"){ ev.preventDefault(); togglePin(pinFor(dim, r.k)); }
+     });
+  pin.on("click",(ev,r)=>{ ev.stopPropagation(); togglePin(pinFor(dim, r.k)); });
+
+  const all = ent.merge(sel).order();   // keep keyboard order the same as the order on screen
+  const t = s => dur ? s.transition().duration(dur).ease(d3.easeCubicOut) : s;
+  all.classed("sel", r=>r.k===S.sel[dim]);
+  t(all).attr("transform",(r,i)=>`translate(0,${i*rowH})`);
+  all.attr("aria-label",r=>`${r.label}: ${K.val(r.v)}${r.ch?`, ${r.ch.word} ${r.ch.long}`:""}. Press Enter to look at it, C to compare.`);
+  all.select("title").text(r=>`${r.label}. Click to look at it. The + keeps it on the chart for comparison.`);
+  all.select("text.name").attr("x",stacked?4:labelW-10).attr("y",stacked?11:midY).attr("text-anchor",stacked?"start":"end")
+    .text(r=>fit(r.label, stacked?W-8:labelW-16));
+  all.select("rect.band").attr("y",midY-9).attr("height",18)
+    .attr("x",r=>r.band!=null?x(-r.band):0).attr("width",r=>r.band!=null?Math.max(0,x(r.band)-x(-r.band)):0);
+  t(all.select("path.bar")).attr("d",r=>hbar(x(0), x(K.growth?(isNaN(r.g)?0:r.g):r.v), midY-thick/2, thick, 4))
+    .style("fill",r=>K.growth ? (r.g>=0?"var(--pos)":"var(--neg)") : (r.k===S.sel[dim]?"var(--series-1)":"var(--series-1-soft)"));
+  t(all.select("circle.was")).attr("cy",midY).attr("cx",r=>K.growth||isNaN(r.vb)?x(0):x(r.vb));
+  all.select("circle.was").style("display",r=>K.growth||isNaN(r.vb)?"none":null);
+  const right = W-pinW-sparkW-8;
+  all.select("text.val").attr("x",right-deltaW).attr("y",midY).text(r=>K.short(r.v));
+  all.select("text.chg").attr("x",right).attr("y",midY)
+    .style("fill",r=>r.ch && r.ch.tone ? `var(--${r.ch.tone})` : "var(--ink2)")
+    .text(r=>r.ch ? r.ch.short : "");
+  all.select("path.spark").attr("transform",`translate(${right+8},0)`).style("display",sparkW?null:"none")
+    .style("stroke",r=>r.k===S.sel[dim]?"var(--series-1)":"var(--context)").attr("d",r=>sparkW?sparkPath(sp[r.k], sy[r.k]):null);
+  all.select("circle.sparkdot").attr("transform",`translate(${right+8},0)`)
+    .style("display",r=>sparkW && a>=S.win[0] && a<=S.win[1] && !isNaN(sp[r.k][a])?null:"none")
+    .style("fill",r=>r.k===S.sel[dim]?"var(--series-1)":"var(--ink2)")
+    .attr("cx",sx(a)).attr("cy",r=>sparkW && !isNaN(sp[r.k][a]) ? sy[r.k](sp[r.k][a]) : 0);
+  all.select("g.pin").attr("transform",`translate(${W-pinW/2-2},${midY})`)
+    .classed("on",isPinned)
+    .attr("aria-label",r=>`Compare ${r.label} on the chart`)
+    .style("display",r=>r.k===S.sel[dim]?"none":null)
+    .select("text").text(r=>isPinned(r)?"✓":"+");
+}
+function renderFacets(dur){ F.cube.dims.forEach(d=>drawFacet(d, dur)); }
+function pinFor(dim, k){
+  const sel = { ...S.sel, [dim]:k };
+  return { id:F.cube.dims.map(d=>sel[d]).join("|"), sel, label:sliceLabel(sel, F.cube) };
+}
+
+// ================================================================== how the view was computed
+function renderEngine(){
+  const ms = d3.sum(QLOG, q=>q.ms);
+  $("#engine-sum").textContent = `Answered in ${ms<10?f1(ms):f0(ms)} ms by DuckDB running in your browser: ${QLOG.length} ${QLOG.length===1?"query":"queries"} over ${f0(F.cube.rows)} rows. Show the SQL`;
+  $("#engine-body").replaceChildren(...QLOG.map(q=>el("pre",{}, q.sql, el("span",{class:"qms",text:`\n-- ${f0(q.n)} rows in ${f1(q.ms)} ms`}))));
+}
+
+// ================================================================== actions
+function renderAll(opts){
+  const rebuilt = F.rebuilt; F.rebuilt = false;
+  const first = Math.max(0, firstValid(F.focus.v,0));
+  if(!S.win) S.win = [Math.max(first, LATEST-120), LATEST];
+  if(S.win[0]<first) S.win = [first, Math.max(S.win[1], Math.min(LATEST, first+24))];
+  if(rebuilt){ buildFacets(); SP.cur = null; }
+  $("#app").hidden = false;
+  $("#facets-lede").textContent = "Hover a row to preview its history on the chart above. Click it to look closer. Use + to keep it on the chart for comparison.";
+  renderSentence(); renderReadout(); renderTiles(); renderSpineText(); renderJumps();
+  renderSpine(!rebuilt && !(opts&&opts.still)); renderContext(); renderFacets(rebuilt?0:DUR);
+  renderPrompts(); renderEngine(); fillSpineTable();
+}
+// Everything that depends on the chosen month, redrawn without a query.
+function renderLive(quick){
+  renderReadout(); renderTiles(); renderSpine(false); renderFacets(quick ? (REDUCED?0:140) : DUR);
+}
+function select(dim, k){ ghost = null; S.sel[dim] = k; refresh(); }
+function setMeasure(key){
+  if(key===S.measure) return;
+  S.measure = key; S.pins = []; ghost = null; hoverFacet = null; refresh();
+}
+function setAsof(m, live){
+  S.asof = (m==null || m>=LATEST) ? null : m;
+  S.follow = false;
+  renderLive(true);
+  if(!live) endScrub();
+}
+function endScrub(){ renderPrompts(); pushURL(); }
+function setWindow(win, live, fromBrush){
+  S.win = win;
+  const a = S.asof ?? LATEST;
+  if(S.follow || a<win[0] || a>win[1]){ S.asof = win[1]>=LATEST ? null : win[1]; S.follow = true; }
+  renderSpineText(); renderSpine(false);
+  if(!live){ renderReadout(); renderTiles(); renderFacets(DUR); renderPrompts(); if(!fromBrush) renderContext(); fillSpineTable(); pushURL(); }
+}
+async function togglePin(p){
+  const i = S.pins.findIndex(q=>q.id===p.id);
+  if(i>=0) S.pins.splice(i,1);
+  else { if(S.pins.length>=2) S.pins.shift(); S.pins.push(p); }
+  ghost = null;
+  await refresh({ still:true });
+}
+function togglePlay(){ playing ? stopPlay() : startPlay(); }
+function startPlay(){
+  let a = asof(); if(a>=S.win[1]) a = S.win[0];
+  const from = a, t0 = performance.now(), speed = REDUCED ? 6 : 18;   // months per second
+  $("#play").textContent = "❚❚ Pause"; $("#spine-hint").hidden = true;
+  playing = d3.timer(()=>{
+    const mm = Math.min(S.win[1], from+Math.floor((performance.now()-t0)/1000*speed));
+    if(mm!==(S.asof ?? LATEST)) setAsof(mm, true);
+    if(mm>=S.win[1]) stopPlay();
+  });
+}
+function stopPlay(){ if(!playing) return; playing.stop(); playing = null; const b = $("#play"); if(b) b.textContent = "▶ Play"; endScrub(); }
+
+// ================================================================== address bar
+function pushURL(){
+  const p = new URLSearchParams();
+  p.set("show", S.measure);
+  F.cube.dims.forEach(d=>{ if(S.sel[d]!==DIMS[d].total) p.set(d, S.sel[d]); });
+  if(S.asof!=null) p.set("month", mKey(S.asof));
+  if(S.base!=="12") p.set("vs", S.base);
+  p.set("from", mKey(S.win[0])); if(S.win[1]!==LATEST) p.set("to", mKey(S.win[1]));
+  history.replaceState(null, "", "#"+p.toString());
+}
+function readURL(){
+  const p = new URLSearchParams(location.hash.slice(1));
+  if(MEASURE[p.get("show")]) S.measure = p.get("show");
+  Object.keys(DIMS).forEach(d=>{ if(p.get(d)) S.sel[d] = p.get(d); });
+  if(/^\d{4}-\d{2}$/.test(p.get("month")||"")){ S.asof = Math.max(0, Math.min(LATEST, keyM(p.get("month")))); S.follow = false; }
+  if(BASES.some(b=>b[0]===p.get("vs"))) S.base = p.get("vs");
+  if(/^\d{4}-\d{2}$/.test(p.get("from")||"")){
+    const a = Math.max(0, keyM(p.get("from"))), b = /^\d{4}-\d{2}$/.test(p.get("to")||"") ? Math.min(LATEST, keyM(p.get("to"))) : LATEST;
+    if(b-a>=12) S.win = [a,b];
+  }
+}
+
+// ================================================================== start
+async function start(){
+  try {
+    await boot();
+    status("Loading the Labour Force Survey…");
+    await loadFile("lookups", "lookups.parquet");
+    await loadFile("headline", "headline.parquet");
+    const look = await run("select kind, label, sort_order, m_start, m_end from lookups order by kind, sort_order", false);
+    LOOK.place = look.filter(r=>r.kind==="place").map(r=>r.label);
+    LOOK.industry = look.filter(r=>r.kind==="industry").map(r=>r.label);
+    LOOK.recessions = look.filter(r=>r.kind==="recession");
+    const rel = look.find(r=>r.kind==="release");
+    LATEST = rel.m_end;
+    $("#asof").textContent = `Statistics Canada, Labour Force Survey · ${mLong(LATEST)} · released ${new Date(rel.label).toLocaleDateString("en-CA",{year:"numeric",month:"long",day:"numeric"})}`;
+    readURL();
+    await refresh();
+    renderFooter();
+    let t; addEventListener("resize",()=>{ clearTimeout(t); t = setTimeout(()=>{ if(F){ renderSpine(false); renderContext(); renderFacets(0); } },150); });
+  } catch(e){ fail(e); }
+}
+function renderFooter(){
+  const ids = [...new Set(Object.values(CUBES).map(c=>c.source))];
+  const src = el("p",{}, "Adapted from Statistics Canada, Labour Force Survey, tables ");
+  ids.forEach((id,i)=>src.append(i?", ":"", el("a",{href:`https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=${id.replace(/-/g,"")}01`, text:id})));
+  src.append(". This does not constitute an endorsement by Statistics Canada of this product.");
+  $("#footer").replaceChildren(src,
+    el("p",{text:"Every figure is one Statistics Canada publishes, looked up for the combination you chose; nothing is averaged or summed in the page. Margins of error are 95% confidence intervals from the published standard errors. Recession dates approximate those of the C.D. Howe Institute Business Cycle Council."}),
+    el("p",{text:"The data is queried in your browser by DuckDB. Nothing you click is sent anywhere."}));
+}
+start();
+</script>
+</body>
+</html>

@@ -104,3 +104,87 @@ and productivity, with a click-through inflation deep dive (`#inflation`).
   commits the result.
 - **Preview locally:** `python3 -m http.server 8790 --directory dashboard`, then
   open http://localhost:8790.
+
+## Analytics warehouse (dbt + DuckDB)
+
+`analytics/` is a dbt project that models whole StatCan tables into a local
+DuckDB file. It runs alongside the dashboard pipeline above and does not feed
+the live dashboard yet.
+
+```
+StatCan API ──> pipelines/ingest_statcan_tables.py ──> data/raw/statcan/<table>/current.parquet
+                                                              │
+                                              dbt (analytics/) │  staging -> intermediate -> marts
+                                                              v
+                                               data/warehouse/macro.duckdb
+```
+
+- **Tables:** `config/statcan_tables.yaml` lists the tables to land. The first
+  theme is employment: six Labour Force Survey tables.
+- **Raw layer:** one Parquet file per table, all text, re-downloaded only when
+  StatCan publishes a new release. The superseded file moves to `archive/`.
+- **Models:** `staging` types and renames each table, `marts` holds
+  `dim_geography`, `dim_month`, `dim_industry` and six `fct_*_monthly` tables.
+  Column conventions are in `analytics/models/marts/employment/_employment__models.yml`.
+
+Setup (Python 3.10+, separate from the dashboard's environment):
+
+```bash
+python3.12 -m venv analytics/.venv
+analytics/.venv/bin/pip install -r analytics/requirements.txt
+```
+
+Refresh and build, run from `analytics/` so the relative paths resolve:
+
+```bash
+analytics/.venv/bin/python pipelines/ingest_statcan_tables.py
+cd analytics && .venv/bin/dbt build
+```
+
+Explore the result with `duckdb data/warehouse/macro.duckdb` (tables are in the
+`marts` schema), or `duckdb -ui` for a notebook view.
+
+### Employment page
+
+`dashboard/employment.html` is an explorer rather than a fixed set of charts.
+DuckDB runs in the reader's browser (DuckDB-WASM) over Parquet files that dbt
+writes, and D3 draws the result, so any combination of place, industry, age,
+gender and month is one click away.
+
+- **Sentence:** every underlined word is a choice (measure, place, group,
+  comparison period). Tiles at the top jump to a measure.
+- **Timeline:** drag across it to move through months, drag the strip below
+  it to zoom, or press Play. Everything else on the page follows that month.
+- **Breakdowns:** hover a row to preview its history on the timeline, click it
+  to drill in, use + to keep it on the chart for comparison.
+- **Worth a look:** suggested next clicks, recomputed for every view.
+- **Show the SQL:** the queries behind the current view and how long they took.
+
+How it is wired:
+
+- **Data:** `analytics/models/site/` holds one dbt model per file the page
+  loads, materialized straight to `dashboard/data/*.parquet`. Each cube keeps
+  StatCan's own totals as members, so the page picks one member per dimension
+  and never re-averages a rate or a wage. The pay cube (2.2 million rows) is
+  split into one file per measure and loaded only when a reader asks for it.
+- **Refresh:** ingest, then build. There is no separate export step.
+
+```bash
+analytics/.venv/bin/python pipelines/ingest_statcan_tables.py
+(cd analytics && .venv/bin/dbt build)
+```
+
+- **Preview:** `python3 -m http.server 8790 --directory dashboard`, then open
+  http://localhost:8790/employment.html.
+- **Adding a measure:** add its columns to a model in `models/site/` (or a new
+  cube there), then one entry in `CUBES` or `MEASURES` at the top of the page's
+  script.
+- **Colours:** series, gain/loss and status colours are a validated palette
+  with separate light and dark steps. If you change one, re-check it for
+  colour-blind separation and contrast against the page's surfaces.
+- **Weight:** the first visit downloads the DuckDB engine (about 34 MB before
+  compression, cached afterwards) plus 1.5 MB of data; choosing a pay measure
+  adds about 4 MB.
+- **Not wired up yet:** the weekly workflow does not run the ingestion or dbt,
+  the Parquet files are not committed, and the public site does not publish
+  this page.

@@ -1,0 +1,22 @@
+industry_key,industry_short_name
+all_industries,All industries
+goods_producing_sector,Goods-producing
+services_producing_sector,Services-producing
+agriculture,Agriculture
+forestry_fishing_mining_quarrying_oil_and_gas,"Forestry, mining, oil & gas"
+utilities,Utilities
+construction,Construction
+manufacturing,Manufacturing
+wholesale_and_retail_trade,Wholesale & retail trade
+wholesale_trade,Wholesale trade
+retail_trade,Retail trade
+transportation_and_warehousing,Transportation & warehousing
+finance_insurance_real_estate_rental_and_leasing,Finance & real estate
+professional_scientific_and_technical_services,Professional & technical
+business_building_and_other_support_services,Business support services
+educational_services,Education
+health_care_and_social_assistance,Health care & social assistance
+information_culture_and_recreation,"Information, culture & recreation"
+accommodation_and_food_services,Accommodation & food
+other_services_except_public_administration,Other services
+public_administration,Public administration

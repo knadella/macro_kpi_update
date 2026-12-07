@@ -42,14 +42,19 @@ data_outputs/*
 !data_outputs/.gitkeep
 *.csv
 !data_outputs/inflation_data.csv
+!analytics/seeds/*.csv
 *.json
 !dashboard/data.json
 *.parquet
+# dashboard/data/*.parquet is written by `dbt build` (models/site); about 13 MB,
+# rebuilt on every refresh, so it is generated at deploy time, not committed.
 *.xlsx
 *.xls
 *.db
 *.sqlite
 *.sqlite3
+*.duckdb
+*.duckdb.wal
 
 # Logs
 *.log
@@ -82,3 +87,9 @@ config/secrets.yaml
 config/credentials.json
 
 
+
+# dbt (analytics/)
+analytics/target/
+analytics/dbt_packages/
+analytics/logs/
+analytics/.user.yml

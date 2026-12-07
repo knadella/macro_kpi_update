@@ -1,0 +1,7 @@
+# Environment for the dbt project and the raw-table ingestion.
+# Kept apart from the root requirements.txt so the weekly dashboard workflow
+# (Python 3.9) is unaffected. Needs Python 3.10+.
+dbt-duckdb>=1.11,<2
+duckdb>=2.0
+requests>=2.31.0
+pyyaml>=6.0

@@ -1,0 +1,8 @@
+# Local DuckDB warehouse. No credentials, so this file is safe to commit.
+macro_kpi:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "../data/warehouse/macro.duckdb"
+      threads: 4

@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: rpt_employment__headline
+    description: >
+      Headline series per geography and month: unemployment, employment and its
+      monthly change with the margin of error, participation, long-term
+      unemployment and wages. Feeds the tiles at the top of the employment page
+      through site_headline.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [geography_code, ref_month]
+    columns:
+      - name: geography_code
+        data_tests: [not_null]
+      - name: unemployment_rate
+        data_tests: [not_null]
+      - name: employment_change_1m_margin
+        description: "95% margin of error on the monthly employment change, thousands. Null before StatCan began publishing it."
+      - name: is_employment_change_1m_significant
+        description: "True when the monthly change is larger than its margin of error."
+      - name: average_hourly_wage_growth_12m_pct
+        description: "Year-over-year, unadjusted, current dollars. Available from 1998."
